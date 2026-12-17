@@ -13,13 +13,13 @@
   if(m.includes('rate limit'))return 'Zu viele Versuche. Bitte warte kurz.';
   if(m.includes('APPROVAL_REQUIRED'))return 'Dein Account wartet noch auf Freigabe.';
   if(m.includes('ADMIN_DEVICE_REQUIRED'))return 'Admin-Funktionen sind nur auf deinem freigeschalteten Browser verfügbar.';
-  if(m.includes('INVALID_CODE'))return 'Der Gerätecode ist ungültig oder wurde bereits benutzt.';
+  if(m.includes('ADMIN_DEVICE_ALREADY_BOUND'))return 'Dieser Admin-Account ist bereits an einen Browser gebunden.';
   if(m.includes('SYNC_CONFLICT'))return 'Auf einem anderen Gerät wurde weitergelernt. Bitte wähle den Speicherstand.';
   if(m.includes('Failed to fetch')||m.includes('NetworkError'))return 'Keine Verbindung. Deine Änderungen bleiben auf diesem Gerät gespeichert.';
   return m.slice(0,200);
  };
  function gate(mode,text=''){
-  panel.hidden=false;$('accountForm').hidden=mode!=='login';$('accountWaiting').hidden=mode!=='waiting';$('accountOwnerSetup').hidden=!identity?.owner||trusted;$('accountConflict').hidden=mode!=='conflict';$('accountMigration').hidden=mode!=='migration';
+  panel.hidden=false;$('accountForm').hidden=mode!=='login';$('accountWaiting').hidden=mode!=='waiting';$('accountOwnerSetup').hidden=!identity?.owner||trusted||!!identity.device_bound;$('accountConflict').hidden=mode!=='conflict';$('accountMigration').hidden=mode!=='migration';
   message.textContent=text;$('accountGuest').hidden=!!identity;document.body.classList.add('account-blocked');
   $('accountApp').inert=true;document.querySelector('.mast').inert=true;
   if(mode==='login')$('accountUsername').focus();
@@ -44,7 +44,7 @@
   $('accountName').textContent=identity?.username||'Gast';
   $('accountAdmin').hidden=!trusted;
   document.querySelectorAll('.debug-tab').forEach(button=>button.hidden=!trusted);
-  $('accountEnroll').hidden=!identity?.owner||trusted;
+  $('accountEnroll').hidden=!identity?.owner||trusted||!!identity.device_bound;
   $('accountLogout').hidden=!identity;
  }
  async function checkAdmin(){trusted=false;if(identity?.owner&&device()){try{trusted=await rpc('flip_admin_check',{p_device:device()})}catch{}}redrawAccount()}
@@ -142,8 +142,8 @@
   try{
    // Write locally first, so a failed local write cannot lock out the only device.
    localStorage.setItem('flip_admin_device_pending',token);
-   await rpc('flip_enroll_admin',{p_code:$('accountDeviceCode').value.trim(),p_device:token});
-   localStorage.setItem('flip_admin_device',token);localStorage.removeItem('flip_admin_device_pending');$('accountDeviceCode').value='';await checkAdmin();$('accountMenu').close();await openAccount();
+   await rpc('flip_bind_admin_device',{p_device:token});
+   localStorage.setItem('flip_admin_device',token);localStorage.removeItem('flip_admin_device_pending');await checkAdmin();$('accountMenu').close();await openAccount();
   }catch(e){$('accountMenuMessage').textContent=errorText(e)}
  };
  async function adminRequests(){

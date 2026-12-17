@@ -1,9 +1,31 @@
 # FLIP
 
-Vokabeln lernen mit Karteikarten.
+[Vokabel-App öffnen](https://pascalruddat17-byte.github.io/FLIP/)
 
-[App öffnen](https://pascalruddat17-byte.github.io/FLIP/)
+## Accounts
 
-Die Account-Oberfläche ist vorbereitet. Online-Anmeldung, Freigaben und Cloud-Synchronisierung benötigen noch ein verbundenes Supabase-Projekt. Bis dahin über „Erst einmal lokal lernen“ fortfahren. Es sind keine Passwörter oder privaten Schlüssel in der Website hinterlegt.
+Anmelden mit Benutzername und Passwort, ohne persönliches E-Mail-Konto. Neue Accounts warten auf Freigabe durch **Emoolio**. Danach lassen sie sich auf weiteren Geräten benutzen. Boxen, Karten, Lernstand, Streak, Münzen, Kosmetik, Entwürfe und Tastenbelegungen werden im Konto gespeichert.
 
-Das vollständige vorbereitete Quellpaket einschließlich Datenbankmigration, Einrichtung und Tests liegt in [FLIP_Accounts_Vorbereitung.zip](FLIP_Accounts_Vorbereitung.zip). Die darin enthaltene README beschreibt die noch ausstehende Einrichtung.
+Beim ersten Anmelden eines neuen Kontos wird der lokale Stand übernommen. Bei bestehenden Cloud-Konten können lokale Karten zusätzlich importiert werden. Bei gleichzeitigen Änderungen auf mehreren Geräten verhindert eine Revisionsprüfung stilles Überschreiben; beim Zusammenführen bleiben Cloud-Münzen und Cloud-Fortschritt erhalten.
+
+**Admin:** Emoolio ist privat als einziger Besitzer provisioniert. Auf dem gewünschten Hauptgerät anmelden und einmalig „Diesen Browser als Admin-Gerät verwenden“ auswählen. Danach können andere Browser die Bindung nicht ersetzen. Debug und Account-Freigaben werden serverseitig auf diesen Browser beschränkt. Zugangsdaten und das lokale Gerätegeheimnis werden niemals als Spielstand synchronisiert. Die Gerätebindung gilt für das Browserprofil; Löschen der Browserdaten erfordert Wiederherstellung über die Datenbankverwaltung.
+
+Das Admin-Panel zeigt offene Account-Anfragen. Bei aktivem Admin-Browser wird ihre Zahl alle 30 Sekunden aktualisiert. Es werden keine E-Mails oder Hintergrund-Push-Nachrichten versendet.
+
+## Technischer Stand
+
+- Supabase-Projekt: FLIP; Region Irland; Auth-Anmeldung mit Passwort, öffentliche Registrierung aktiviert, E-Mail-Bestätigung ausgeschaltet.
+- `account-config.js` enthält ausschließlich die öffentliche Projekt-URL und den Publishable-Key. Keine privaten Server-Schlüssel oder Passwörter.
+- Datenbanktabellen sind durch RLS und entzogene direkte Tabellenrechte geschützt. Autorisierte RPCs prüfen Nutzer-ID, Freigabe und bei Admin-Aktionen zusätzlich die Browserbindung.
+- Migration: `backend/schema.sql`, danach `backend/bind-admin-device.sql`. Auf dem bestehenden FLIP-Projekt sind beide bereits angewendet; nicht erneut ausführen.
+- Besitzer wird ausschließlich privat in `flip_private.admin` provisioniert, niemals anhand eines vom Browser gesendeten Namens oder des ersten öffentlichen Signups.
+- Intern werden technische Adressen wie `name@accounts.flip-app.invalid` verwendet. Nutzer geben nur ihren Benutzernamen ein. E-Mail-basierte Passwortwiederherstellung steht deshalb nicht zur Verfügung.
+- Die Münzwirtschaft ist eine clientseitige Lernfunktion. Sie ist kein gegen Manipulation abgesichertes Bezahlsystem. Der Debug-Bonus wird ausschließlich vom Server nach Admin-Prüfung vergeben.
+
+## Prüfung
+
+`node --test tests/*.test.cjs`
+
+13 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
+
+Das vollständige Quellpaket liegt zusätzlich in `FLIP_Accounts_Vorbereitung.zip`.
