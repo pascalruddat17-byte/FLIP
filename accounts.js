@@ -13,6 +13,9 @@
   if(/already registered|already been registered/i.test(m))return 'Dieser Benutzername ist bereits vergeben.';
   if(m.includes('rate limit'))return 'Zu viele Versuche. Bitte warte kurz.';
   if(m.includes('APPROVAL_REQUIRED'))return 'Dein Account wartet noch auf Freigabe.';
+  if(m.includes('OPERATOR_REQUIRED'))return 'Dein Zugriff auf die Spielerübersicht wurde entzogen.';
+  if(m.includes('APPROVED_ACCOUNT_REQUIRED'))return 'Nur freigegebene Accounts können Operator werden.';
+  if(m.includes('OWNER_PROTECTED'))return 'Die Rolle des Besitzers kann nicht geändert werden.';
   if(m.includes('ADMIN_DEVICE_REQUIRED'))return 'Admin-Funktionen sind nur auf deinem freigeschalteten Browser verfügbar.';
   if(m.includes('ADMIN_DEVICE_ALREADY_BOUND'))return 'Dieser Admin-Account ist bereits an einen Browser gebunden.';
   if(m.includes('SYNC_CONFLICT'))return 'Auf einem anderen Gerät wurde weitergelernt. Bitte wähle den Speicherstand.';
@@ -43,7 +46,10 @@
  function redrawAccount(){
   $('accountButton').textContent=identity?identity.username+(trusted&&requestCount?' · '+requestCount:''):'Anmelden';
   $('accountName').textContent=identity?.username||'Gast';
-  $('accountAdmin').hidden=!trusted;
+  $('accountAdmin').hidden=!(trusted||identity?.operator);
+  $('accountAdminLabel').textContent=trusted?'Admin-Panel':'Spielerübersicht';$('accountRequestCount').hidden=!trusted;
+  $('accountRequestsTab').hidden=!trusted;$('accountRoleActions').hidden=!trusted;
+  $('accountAdminTitle').textContent=trusted?'Accounts':'Spielerübersicht';$('accountAdminEyebrow').textContent=trusted?'EMOOLIO · ADMIN':'OPERATOR · NUR ANSEHEN';
   document.querySelectorAll('.debug-tab').forEach(button=>button.hidden=!trusted);
   $('accountEnroll').hidden=!identity?.owner||trusted||!!identity.device_bound;
   $('accountLogout').hidden=!identity;
@@ -149,6 +155,7 @@
   }catch(e){$('accountMenuMessage').textContent=errorText(e)}
  };
  async function adminRequests(){
+  if(!trusted)return;
   const list=$('accountRequests');list.replaceChildren();
   try{
    const requests=await rpc('flip_admin_requests',{p_device:device()});
@@ -173,7 +180,16 @@
    directoryTotal=Number(result.total)||0;const rows=$('accountUserRows');rows.replaceChildren();
    for(const user of result.users){
     const row=document.createElement('tr');
-    for(const text of [user.username,window.FLIPActivity.formatDuration(user.active_seconds),displayDate(user.last_login)]){const cell=document.createElement('td');cell.textContent=text;row.append(cell)}
+    for(const text of [user.username,({owner:'Admin',operator:'Operator',user:'Nutzer'})[user.role]||'Nutzer',window.FLIPActivity.formatDuration(user.active_seconds),displayDate(user.last_login)]){const cell=document.createElement('td');cell.textContent=text;row.append(cell)}
+    if(trusted){
+     const action=document.createElement('td');
+     if(user.role!=='owner'){
+      const button=document.createElement('button');button.type='button';button.className='pill secondary operator-action';button.textContent=user.role==='operator'?'Operator entziehen':'Zum Operator';button.setAttribute('aria-label',(user.role==='operator'?'Operatorrolle entziehen: ':'Zum Operator machen: ')+user.username);
+      button.onclick=async()=>{button.disabled=true;try{await rpc('flip_set_operator',{p_device:device(),p_username:user.username,p_enabled:user.role!=='operator'});await adminDirectory(directoryOffset)}catch(e){$('accountDirectoryStatus').textContent=errorText(e);button.disabled=false}};
+      action.append(button);
+     }else action.textContent='Besitzer';
+     row.append(action);
+    }
     rows.append(row);
    }
    $('accountDirectoryStatus').textContent=directoryTotal?`${directoryTotal} ${directoryTotal===1?'Account':'Accounts'} gefunden`:'Keine angemeldeten Accounts gefunden.';
@@ -182,7 +198,7 @@
   }catch(e){if(version===directoryVersion)$('accountDirectoryStatus').textContent=errorText(e)}
  }
  function setAdminTab(tab){
-  const directory=tab==='directory';$('accountDirectory').hidden=!directory;$('accountRequestSection').hidden=directory;
+  const directory=tab==='directory'||!trusted;$('accountDirectory').hidden=!directory;$('accountRequestSection').hidden=directory;
   $('accountDirectoryTab').setAttribute('aria-pressed',String(directory));$('accountRequestsTab').setAttribute('aria-pressed',String(!directory));
   if(directory)adminDirectory(0);else adminRequests();
  }
@@ -202,6 +218,7 @@
   if(identity&&event.key?.startsWith(`flip_user:${identity.id}:`)&&ready){ready=false;gate('waiting','Dein Account wurde in einem anderen Tab verändert. Lade diesen Tab neu, bevor du weiterlernst.');$('accountRefresh').onclick=()=>location.reload()}
  });
  setInterval(()=>{if(trusted&&!document.hidden)rpc('flip_admin_requests',{p_device:device()}).then(rows=>{requestCount=rows.length;$('accountRequestCount').textContent=String(requestCount);redrawAccount()}).catch(()=>{})},30000);
+ window.addEventListener('focus',()=>{if(ready&&identity)rpc('flip_identity').then(next=>{if(!next)return;identity=next;redrawAccount();if(!trusted&&!identity.operator)$('accountAdminDialog').close()}).catch(()=>{})});
  $('accountRegister').onchange=()=>{$('accountSubmit').textContent=$('accountRegister').checked?'Account anfragen':'Anmelden';$('accountPassword').autocomplete=$('accountRegister').checked?'new-password':'current-password';$('accountPassword').minLength=$('accountRegister').checked?10:1};
  redrawAccount();
  gate('login');
