@@ -1,0 +1,5 @@
+.env
+.env.*
+flip-owner-device-code.txt
+flip-owner-provision.sql
+node_modules/
