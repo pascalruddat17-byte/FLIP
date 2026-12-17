@@ -6,6 +6,7 @@
  const panel=$('accountGate'),message=$('accountMessage');
  let session=null,identity=null,trusted=false,syncTimer=null,inFlight=null,conflict=false,ready=false,requestCount=0;
  const status=text=>{$('accountSync').textContent=text};
+ const activity=window.FLIPActivity?.createReporter({send:p_active=>rpc('flip_activity',{p_active}),isEligible:()=>ready&&identity?.status==='approved'&&(!identity.owner||trusted)});
  const errorText=e=>{
   const m=String(e?.message||e);
   if(m.includes('Invalid login credentials'))return 'Benutzername oder Passwort stimmt nicht.';
@@ -29,7 +30,7 @@
  const device=()=>localStorage.getItem('flip_admin_device')||'';
  function saveSession(value){session=value;if(value)localStorage.setItem('flip_auth_session',JSON.stringify(value));else localStorage.removeItem('flip_auth_session')}
  async function request(path,body,token){
-  const response=await fetch(config.url+path,{method:'POST',headers:{apikey:config.publishableKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+  const response=await fetch(config.url+path,{method:'POST',headers:{apikey:config.publishableKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(20000),keepalive:path.endsWith('/flip_activity')});
   const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.msg||data.message||data.error_description||data.error||'Server nicht erreichbar.');return data;
  }
  async function refresh(){
@@ -38,7 +39,7 @@
   const data=await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh_token});
   saveSession({...data,expires_at:Math.floor(Date.now()/1000)+data.expires_in});
  }
- async function rpc(name,args={}){await refresh();if(name==='flip_load'||name==='flip_save')args={...args,p_device:identity?.owner?device():null};return request('/rest/v1/rpc/'+name,args,session.access_token)}
+ async function rpc(name,args={}){await refresh();if(name==='flip_load'||name==='flip_save'||name==='flip_activity')args={...args,p_device:identity?.owner?device():null};return request('/rest/v1/rpc/'+name,args,session.access_token)}
  function redrawAccount(){
   $('accountButton').textContent=identity?identity.username+(trusted&&requestCount?' · '+requestCount:''):'Anmelden';
   $('accountName').textContent=identity?.username||'Gast';
@@ -98,7 +99,7 @@
    }
    return activate(identity.id,payload,remote.revision);
   }
-  ready=true;store.ready();closeGate();status('Gespeichert');redrawAccount();if(trusted)adminRequests();
+  ready=true;store.ready();closeGate();status('Gespeichert');redrawAccount();activity?.start();if(trusted)adminRequests();
  }
  window.FLIPAccount={
   isTrustedAdmin:()=>trusted,
@@ -122,6 +123,7 @@
  $('accountGuest').onclick=()=>{sessionStorage.setItem('flip_guest_started','1');closeGate()};
  $('accountRefresh').onclick=()=>openAccount().catch(e=>message.textContent=errorText(e));
  async function logout(){
+  try{await activity?.stop()}catch{}
   try{await flush()}catch{if(!confirm('Änderungen sind noch nicht in der Cloud. Sie bleiben lokal erhalten. Trotzdem abmelden?'))return}
   if(session){try{await request('/auth/v1/logout?scope=local',{},session.access_token)}catch{}}
   saveSession(null);sessionStorage.removeItem('flip_active_user');sessionStorage.removeItem('flip_guest_started');sessionStorage.removeItem('flip_screen');sessionStorage.removeItem('flip_word_draft');location.reload();
@@ -159,7 +161,36 @@
    }
   }catch(e){$('accountAdminMessage').textContent=errorText(e)}
  }
- $('accountAdmin').onclick=()=>{$('accountMenu').close();$('accountAdminDialog').showModal();adminRequests()};$('accountAdminReload').onclick=adminRequests;
+
+ let directoryOffset=0,directoryTotal=0,directoryVersion=0,searchTimer=null;
+ const displayDate=value=>{if(!value)return 'Noch keine';const date=new Date(value);return Number.isNaN(date.getTime())?'—':new Intl.DateTimeFormat('de-DE',{dateStyle:'short',timeStyle:'short'}).format(date)};
+ async function adminDirectory(offset=0){
+  const version=++directoryVersion;directoryOffset=offset;
+  $('accountDirectoryStatus').textContent='Accounts werden geladen …';
+  try{
+   const result=await rpc('flip_admin_users',{p_device:device(),p_search:$('accountUserSearch').value.trim(),p_offset:offset});
+   if(version!==directoryVersion)return;
+   directoryTotal=Number(result.total)||0;const rows=$('accountUserRows');rows.replaceChildren();
+   for(const user of result.users){
+    const row=document.createElement('tr');
+    for(const text of [user.username,window.FLIPActivity.formatDuration(user.active_seconds),displayDate(user.last_login)]){const cell=document.createElement('td');cell.textContent=text;row.append(cell)}
+    rows.append(row);
+   }
+   $('accountDirectoryStatus').textContent=directoryTotal?`${directoryTotal} ${directoryTotal===1?'Account':'Accounts'} gefunden`:'Keine angemeldeten Accounts gefunden.';
+   $('accountUsersPrevious').disabled=offset===0;$('accountUsersNext').disabled=offset+50>=directoryTotal;
+   $('accountUsersPage').textContent=directoryTotal?`${offset+1}–${Math.min(offset+50,directoryTotal)} von ${directoryTotal}`:'0 Accounts';
+  }catch(e){if(version===directoryVersion)$('accountDirectoryStatus').textContent=errorText(e)}
+ }
+ function setAdminTab(tab){
+  const directory=tab==='directory';$('accountDirectory').hidden=!directory;$('accountRequestSection').hidden=directory;
+  $('accountDirectoryTab').setAttribute('aria-pressed',String(directory));$('accountRequestsTab').setAttribute('aria-pressed',String(!directory));
+  if(directory)adminDirectory(0);else adminRequests();
+ }
+ $('accountDirectoryTab').onclick=()=>setAdminTab('directory');$('accountRequestsTab').onclick=()=>setAdminTab('requests');
+ $('accountUserSearch').oninput=()=>{clearTimeout(searchTimer);++directoryVersion;searchTimer=setTimeout(()=>adminDirectory(0),250)};
+ $('accountUsersPrevious').onclick=()=>adminDirectory(Math.max(0,directoryOffset-50));$('accountUsersNext').onclick=()=>adminDirectory(directoryOffset+50);
+ $('accountUsersReload').onclick=()=>adminDirectory(0);
+ $('accountAdmin').onclick=()=>{$('accountMenu').close();$('accountAdminDialog').showModal();setAdminTab('directory');adminRequests()};$('accountAdminReload').onclick=adminRequests;
  window.addEventListener('flip-data-changed',()=>{clearTimeout(syncTimer);status('Lokal gespeichert');syncTimer=setTimeout(()=>flush().catch(()=>{}),800)});
  window.addEventListener('online',()=>flush().catch(()=>{}));
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush().catch(()=>{})});
