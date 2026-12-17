@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "FLIP",
+  "short_name": "FLIP",
+  "description": "Deine Vokabeln. Deine Fortschritte.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f2e9",
+  "theme_color": "#294538",
+  "icons": [
+    {
+      "src": "flip-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "flip-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -8,7 +8,7 @@ Anmelden mit Benutzername und Passwort, ohne persönliches E-Mail-Konto. Neue Ac
 
 Beim ersten Anmelden eines neuen Kontos wird der lokale Stand übernommen. Bei bestehenden Cloud-Konten können lokale Karten zusätzlich importiert werden. Bei gleichzeitigen Änderungen auf mehreren Geräten verhindert eine Revisionsprüfung stilles Überschreiben; beim Zusammenführen bleiben Cloud-Münzen und Cloud-Fortschritt erhalten.
 
-**Admin:** Emoolio ist privat als einziger Besitzer provisioniert. Auf dem gewünschten Hauptgerät anmelden und einmalig „Diesen Browser als Admin-Gerät verwenden“ auswählen. Danach können andere Browser die Bindung nicht ersetzen. Debug und Account-Freigaben werden serverseitig auf diesen Browser beschränkt. Zugangsdaten und das lokale Gerätegeheimnis werden niemals als Spielstand synchronisiert. Die Gerätebindung gilt für das Browserprofil; Löschen der Browserdaten erfordert Wiederherstellung über die Datenbankverwaltung.
+**Admin:** Emoolio ist privat als einziger Besitzer provisioniert. Auf dem gewünschten Hauptgerät anmelden und einmalig „Diesen Browser als Admin-Gerät verwenden“ auswählen. Danach können andere Browser die Bindung nicht ersetzen. Debug und Rollenverwaltung werden serverseitig auf diesen Browser beschränkt. Account-Freigaben können mit eigenen Rollen delegiert werden. Zugangsdaten und das lokale Gerätegeheimnis werden niemals als Spielstand synchronisiert. Die Gerätebindung gilt für das Browserprofil; Löschen der Browserdaten erfordert Wiederherstellung über die Datenbankverwaltung.
 
 Das Admin-Panel zeigt offene Account-Anfragen. Bei aktivem Admin-Browser wird ihre Zahl alle 30 Sekunden aktualisiert. Es werden keine E-Mails oder Hintergrund-Push-Nachrichten versendet.
 
@@ -17,7 +17,7 @@ Das Admin-Panel zeigt offene Account-Anfragen. Bei aktivem Admin-Browser wird ih
 - Supabase-Projekt: FLIP; Region Irland; Auth-Anmeldung mit Passwort, öffentliche Registrierung aktiviert, E-Mail-Bestätigung ausgeschaltet.
 - `account-config.js` enthält ausschließlich die öffentliche Projekt-URL und den Publishable-Key. Keine privaten Server-Schlüssel oder Passwörter.
 - Datenbanktabellen sind durch RLS und entzogene direkte Tabellenrechte geschützt. Autorisierte RPCs prüfen Nutzer-ID, Freigabe und bei Admin-Aktionen zusätzlich die Browserbindung.
-- Migration: `backend/schema.sql`, danach `backend/bind-admin-device.sql` sowie `backend/account-directory.sql` und `backend/operators.sql`. Auf dem bestehenden FLIP-Projekt sind alle bereits angewendet; nicht erneut ausführen.
+- Migration: `backend/schema.sql`, danach `backend/bind-admin-device.sql` sowie `backend/account-directory.sql`, `backend/operators.sql` und `backend/roles.sql`. Auf dem bestehenden FLIP-Projekt sind alle bereits angewendet; nicht erneut ausführen.
 - Besitzer wird ausschließlich privat in `flip_private.admin` provisioniert, niemals anhand eines vom Browser gesendeten Namens oder des ersten öffentlichen Signups.
 - Intern werden technische Adressen wie `name@accounts.flip-app.invalid` verwendet. Nutzer geben nur ihren Benutzernamen ein. E-Mail-basierte Passwortwiederherstellung steht deshalb nicht zur Verfügung.
 - Die Münzwirtschaft ist eine clientseitige Lernfunktion. Sie ist kein gegen Manipulation abgesichertes Bezahlsystem. Der Debug-Bonus wird ausschließlich vom Server nach Admin-Prüfung vergeben.
@@ -26,7 +26,7 @@ Das Admin-Panel zeigt offene Account-Anfragen. Bei aktivem Admin-Browser wird ih
 
 `node --test tests/*.test.cjs`
 
-20 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
+24 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
 
 Das vollständige Quellpaket liegt zusätzlich in `FLIP_Accounts_Vorbereitung.zip`.
 
@@ -34,14 +34,35 @@ Das vollständige Quellpaket liegt zusätzlich in `FLIP_Accounts_Vorbereitung.zi
 
 Im Admin-Panel zeigt „Alle Accounts“ alle Nutzer mit einer erfolgreichen Anmeldung. Suche nach Benutzername ohne Beachtung der Großschreibung, 50 Einträge pro Seite. Angezeigt werden ausschließlich Benutzername, ungefähre aktive Nutzungszeit und letzte Anmeldung; keine E-Mails, Kennwörter, Passworthashes oder internen IDs. Die Freigabe-Anfragen bleiben in einem separaten Tab.
 
-Die aktive Zeit beginnt mit dieser Version bei null. Sie wird serverseitig anhand von Aktivitätsmeldungen ermittelt: sichtbare, fokussierte App; Pause nach einer Minute ohne Eingabe; Zeitlücken über 45 Sekunden zählen nicht nachträglich. Verbindungsabbrüche können die Zeitmessung verkürzen. Mehrere Tabs/Geräte werden pro Nutzer über eine gesperrte Datenbankzeile zusammengeführt. Diese ungefähre Zeit ist eine Nutzungsübersicht, keine präzise Arbeitszeiterfassung. Die App informiert Nutzer bei der Anmeldung und im Accountmenü über die Erfassung und Sichtbarkeit für Admin und Operatoren.
+Die aktive Zeit beginnt mit dieser Version bei null. Sie wird serverseitig anhand von Aktivitätsmeldungen ermittelt: sichtbare, fokussierte App; Pause nach einer Minute ohne Eingabe; Zeitlücken über 45 Sekunden zählen nicht nachträglich. Verbindungsabbrüche können die Zeitmessung verkürzen. Mehrere Tabs/Geräte werden pro Nutzer über eine gesperrte Datenbankzeile zusammengeführt. Diese ungefähre Zeit ist eine Nutzungsübersicht, keine präzise Arbeitszeiterfassung. Die App informiert Nutzer bei der Anmeldung und im Accountmenü über die Erfassung und Sichtbarkeit für Emoolio und Rollen mit dem Recht zur Nutzungszeit.
 
 `backend/directory-tests.sql` wurde auf der echten Datenbank ausgeführt und bestand: Zugriffssperren, aktive Zeit, lange inaktive Lücken, Admin-Gerät, Suche, ausgeschlossene Zugangsdaten, Anmeldefilter und Seitennavigation. Sämtliche Teständerungen wurden zurückgerollt.
 
-## Operatoren
+## Rollen und Sperren
 
-Emoolio kann in „Admin-Panel → Alle Accounts“ freigegebene Nutzer über „Zum Operator“ berechtigen und über „Operator entziehen“ wieder zurückstufen. Operatoren erhalten im Accountmenü „Spielerübersicht“ mit Benutzernamensuche, Rollenanzeige, letzter Anmeldung und aktiver Nutzungszeit. Dieser Bereich ist ausschließlich lesend: keine Rollenvergabe, Account-Freigaben, Debug-Münzen oder Änderungen an anderen Konten. Eigene Vokabeln lernen bleibt normal möglich.
+„Admin-Panel → Alle Accounts → Rolle“ ersetzt den Operator-Schalter. „Rollen → Neue Rolle“ erstellt eine benannte Rolle mit zehn unabhängig serverseitig geprüften Rechten:
 
-Rollen werden serverseitig in einer geschützten Tabelle verwaltet; selbst gesetzte Metadaten oder sichtbare Buttons verleihen keine Rechte. Entziehen sperrt den nächsten Listenabruf sofort. Der Menüeintrag aktualisiert sich beim erneuten Fokussieren oder Neuladen der Website.
+| Recht | Wirkung |
+| --- | --- |
+| Spielerübersicht | Benutzernamensuche und Liste |
+| Nutzungszeit ansehen | Aktive Zeit als eigene Spalte |
+| Letzte Anmeldung ansehen | Anmeldezeit als eigene Spalte |
+| Accountstatus ansehen | Aktiv, wartend, abgelehnt oder gesperrt |
+| Rollen ansehen | Rollennamen der Spieler |
+| Offene Anfragen ansehen | Freigabe-Warteliste |
+| Accounts freigeben | Neue Anfragen akzeptieren |
+| Anfragen ablehnen | Neue Anfragen ablehnen |
+| Nutzer bannen | Online-Zugriff auf bestehende Accounts sperren |
+| Nutzer entbannen | Online-Zugriff wiederherstellen |
 
-`backend/operators-tests.sql` wurde in der echten Datenbank ausgeführt und bestand: nur Besitzer darf vergeben/entziehen; Operator darf lesen, keine Rollen ändern, niemanden freigeben, keinen Debug-Bonus vergeben und keine Zugangsdaten abrufen; zurückgestufter Operator und anonyme Nutzer erhalten keinen Zugriff. Alle Teständerungen wurden zurückgerollt.
+Die Spielerübersicht wird für ihre Spalten und Bannaktionen benötigt, die Anfragenübersicht für Freigeben/Ablehnen. Fehlende Voraussetzungen meldet der Editor. Rollen erstellen, ändern und zuweisen sowie Debug bleiben beim gebundenen Besitzer. Bestehende Operatoren behalten ihre bisherigen Leserechte. Pro Nutzer gilt eine eigene Rolle; „Nutzer“ entfernt sämtliche Verwaltungsrechte. Änderungen an einer Rolle gelten für alle ihre Mitglieder.
+
+Ein Bann löscht keine Karten und kein Konto. `flip_load`, `flip_save`, Aktivitätsmeldungen und alle delegierten Verwaltungsaktionen werden bei gesperrten Nutzern sofort serverseitig abgewiesen. Die offene App prüft den Status alle 15 Sekunden und bei erneutem Fokus und zeigt die Sperre. Ein bestehender Auth-Token wird dadurch nicht ungültig; er erlaubt weiterhin nur die eigene Identität mit Sperrstatus. Bereits lokal vorhandene Daten können nicht von einem fremden Gerät gelöscht werden. Der Besitzer kann nicht gebannt oder umgestuft werden; Rollen mit Moderationsrechten können nur vom Besitzer gebannt werden. Delegierte Nutzer können sich weder selbst entbannen noch Rechte verleihen.
+
+`backend/roles-tests.sql` prüft mit vollständigem Transaktions-Rollback: Eigentümerschutz, freie Rollen, Rechteabhängigkeiten, Feldfilterung, unabhängig gewährte/entzogene Aktionen, Sperre für Lesen/Schreiben/Aktivität, Debug-Abweisung, direkte Tabellenzugriffe und anonyme Nutzer. `backend/roles-dry-run.sql` kombiniert Migration und diese Tests ohne persistente Änderungen. Historische Tests für das binäre Operator-System gelten nur vor `roles.sql`.
+
+## Installation
+
+App-Name, Browser-Titel und Kurzname sind **FLIP**. `manifest.webmanifest`, Favicon, Apple-Touch-Icon und PNGs in 192/512 Pixeln verwenden dasselbe Logo wie die App. Alle Pfade sind relativ, damit `/FLIP/` und eine spätere eigene Domain funktionieren. Im Accountmenü steht „FLIP installieren / verknüpfen“; wenn der Browser keinen Installationsdialog bereitstellt, zeigt der Button die passenden Schritte. Eine alte, bereits angelegte Verknüpfung muss gegebenenfalls entfernt und neu angelegt werden. Eine geräteübergreifende Installation wurde nicht getestet.
+
+Der Service Worker speichert keine Antworten oder Accountdaten im Offline-Cache. Die Anwendung lädt weiterhin aktuelle Dateien aus dem Netz. Eine neue Domain darf erst nach Registrierung/Verifizierung und korrekten DNS-Einträgen in GitHub Pages eingetragen werden. Die bestehende Adresse bleibt bis dahin funktionsfähig.
