@@ -4,7 +4,7 @@
  const store=window.FLIPStore,core=window.FLIPAccountCore;
  const $=id=>document.getElementById(id);
  const panel=$('accountGate'),message=$('accountMessage');
- let session=null,identity=null,trusted=false,syncTimer=null,inFlight=null,conflict=false,ready=false,requestCount=0,deviceRequestCount=0,deviceState=null,devicePollBusy=false;
+ let session=null,identity=null,trusted=false,syncTimer=null,inFlight=null,conflict=false,ready=false,requestCount=0,deviceRequestCount=0,deviceState=null,devicePollBusy=false,offlineMode=false;
  const can=right=>trusted||(identity?.status==='approved'&&(identity.permissions||[]).includes(right));
  const hasPanel=()=>trusted||can('view_players')||can('view_requests');
  const status=text=>{$('accountSync').textContent=text};
@@ -39,7 +39,7 @@
  function gate(mode,text=''){
   panel.hidden=false;$('accountForm').hidden=mode!=='login';$('accountWaiting').hidden=mode!=='waiting';$('accountOwnerSetup').hidden=!identity?.owner||trusted||!!identity.device_bound;$('accountConflict').hidden=mode!=='conflict';$('accountMigration').hidden=mode!=='migration';
   $('accountDeviceRequest').hidden=mode!=='waiting'||!identity?.owner||trusted||!identity.device_bound;
-  message.textContent=text;$('accountGuest').hidden=!!identity;document.body.classList.add('account-blocked');
+  message.textContent=text;document.body.classList.add('account-blocked');
   $('accountApp').inert=true;document.querySelector('.mast').inert=true;
   if(mode==='login')$('accountUsername').focus();
  }
@@ -75,7 +75,7 @@
   $('accountEnroll').hidden=!identity?.owner||trusted||!!identity.device_bound;
   $('accountLogout').hidden=!identity;
  }
- async function checkAdmin(){trusted=false;if(identity?.owner&&device()){try{trusted=await rpc('flip_admin_check',{p_device:device()})}catch{}}redrawAccount()}
+ async function checkAdmin(){trusted=false;if(identity?.owner&&device()){try{trusted=await rpc('flip_admin_check',{p_device:device()})}catch(e){if(isNetworkFailure(e))throw e}}redrawAccount()}
  function activate(user,payload,revision){
   core.validateSnapshot(payload);store.install(user,payload);store.synced(user,revision);sessionStorage.setItem('flip_active_user',user);sessionStorage.removeItem('flip_screen');sessionStorage.removeItem('flip_word_draft');location.reload();
  }
@@ -84,6 +84,7 @@
   if(JSON.stringify(store.snapshot())===JSON.stringify(sent))localStorage.removeItem(`flip_user:${identity.id}:dirty`);
  }
  async function doFlush(){
+  if(offlineMode){status('Offline · auf diesem Gerät gespeichert');return}
   if(!ready||!identity||identity.status!=='approved'||conflict||store.user!==identity.id||!store.isDirty())return;
   status('Speichern …');
   const sent=store.snapshot();
@@ -106,12 +107,15 @@
  function chooseMigration(){gate('migration','Vorhandene Karten auf diesem Gerät');return new Promise(resolve=>migrationChoice=resolve)}
  
  async function openAccount(){
-  identity=await rpc('flip_identity');if(!identity)throw Error('Account konnte nicht geladen werden.');await checkAdmin();
-  if(identity.owner&&!trusted){ready=false;gate('waiting',identity.device_bound?'Dieses Gerät braucht zuerst deine Freigabe.':'Richte dein erstes Admin-Gerät ein.');if(identity.device_bound)await refreshDeviceStatus();return}
+  identity=await rpc('flip_identity');if(!identity)throw Error('Account konnte nicht geladen werden.');
+  if(identity.status!=='approved')localStorage.removeItem('flip_verified:'+identity.id);
+  await checkAdmin();
+  if(identity.owner&&!trusted){localStorage.removeItem('flip_verified:'+identity.id);ready=false;gate('waiting',identity.device_bound?'Dieses Gerät braucht zuerst deine Freigabe.':'Richte dein erstes Admin-Gerät ein.');if(identity.device_bound)await refreshDeviceStatus();return}
   if(identity.status!=='approved'){
-   gate('waiting',identity.status==='pending'?'Deine Anfrage liegt bei Emoolio. Nach der Freigabe kannst du deine Karten synchronisieren.':identity.status==='banned'?'Dein Account ist gesperrt. Wende dich an Emoolio.':'Deine Anfrage wurde abgelehnt.');return;
+   ready=false;offlineMode=false;gate('waiting',identity.status==='pending'?'Deine Anfrage liegt bei Emoolio. Nach der Freigabe kannst du deine Karten synchronisieren.':identity.status==='banned'?'Dein Account ist gesperrt. Wende dich an Emoolio.':'Deine Anfrage wurde abgelehnt.');return;
   }
   const remote=await rpc('flip_load');core.validateSnapshot(remote.payload||{});
+  offlineMode=false;localStorage.setItem('flip_verified:'+identity.id,JSON.stringify({id:identity.id,username:identity.username,owner:!!identity.owner,verifiedAt:Date.now()}));
   if(store.user===identity.id){
    if(store.isDirty()){
     if(store.revision()!==remote.revision){conflict=true;gate('conflict','Hier und auf einem anderen Gerät gibt es Änderungen.');return}
@@ -148,12 +152,12 @@
    saveSession({...data,expires_at:Math.floor(Date.now()/1000)+data.expires_in});$('accountPassword').value='';await openAccount();
   }catch(e){message.textContent=errorText(e)}finally{submit.disabled=false}
  };
- $('accountGuest').onclick=()=>{sessionStorage.setItem('flip_guest_started','1');closeGate()};
  $('accountRefresh').onclick=()=>openAccount().catch(e=>message.textContent=errorText(e));
  async function logout(){
   try{await activity?.stop()}catch{}
   try{await flush()}catch{if(!confirm('Änderungen sind noch nicht in der Cloud. Sie bleiben lokal erhalten. Trotzdem abmelden?'))return}
   if(session){try{await request('/auth/v1/logout?scope=local',{},session.access_token)}catch{}}
+  if(identity)localStorage.removeItem('flip_verified:'+identity.id);
   saveSession(null);sessionStorage.removeItem('flip_active_user');sessionStorage.removeItem('flip_guest_started');sessionStorage.removeItem('flip_screen');sessionStorage.removeItem('flip_word_draft');location.reload();
  }
   function showDeviceState(next){
@@ -308,7 +312,7 @@
  $('accountUsersReload').onclick=()=>adminDirectory(0);
  $('accountAdmin').onclick=()=>{$('accountMenu').close();$('accountAdminDialog').showModal();setAdminTab('directory');adminRequests();if(trusted)loadDevices(false)};$('accountAdminReload').onclick=adminRequests;
  window.addEventListener('flip-data-changed',()=>{clearTimeout(syncTimer);status('Lokal gespeichert');syncTimer=setTimeout(()=>flush().catch(()=>{}),800)});
- window.addEventListener('online',()=>flush().catch(()=>{}));
+ window.addEventListener('online',()=>{if(offlineMode)resumeOnlineAccount();else flush().catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush().catch(()=>{})});
  window.addEventListener('storage',event=>{
   if(event.key==='flip_auth_session'){
@@ -317,25 +321,41 @@
   }
   if(identity&&event.key?.startsWith(`flip_user:${identity.id}:`)&&ready){ready=false;gate('waiting','Dein Account wurde in einem anderen Tab verändert. Lade diesen Tab neu, bevor du weiterlernst.');$('accountRefresh').onclick=()=>location.reload()}
  });
- setInterval(()=>{if(can('view_requests')&&!document.hidden)rpc('flip_admin_requests',{p_device:device()}).then(rows=>{requestCount=rows.length;$('accountRequestCount').textContent=String(requestCount);redrawAccount()}).catch(()=>{});if(trusted&&!document.hidden)loadDevices(activeAdminTab==='devices'&&$('accountAdminDialog').open)},30000);
+ setInterval(()=>{if(!offlineMode&&can('view_requests')&&!document.hidden)rpc('flip_admin_requests',{p_device:device()}).then(rows=>{requestCount=rows.length;$('accountRequestCount').textContent=String(requestCount);redrawAccount()}).catch(()=>{});if(!offlineMode&&trusted&&!document.hidden)loadDevices(activeAdminTab==='devices'&&$('accountAdminDialog').open)},30000);
  async function recheckIdentity(){
   if(!identity)return;
+  if(offlineMode){if(navigator.onLine!==false)await resumeOnlineAccount();return}
   if(identity.owner&&!trusted){if(deviceState?.status==='pending')await refreshDeviceStatus();if(deviceState?.status==='approved')await openAccount();return}
   if(!ready)return;
   try{const next=await rpc('flip_identity');if(!next)return;const changed=JSON.stringify(identity)!==JSON.stringify(next);identity=next;
-   if(identity.owner){await checkAdmin();if(!trusted){ready=false;activity?.stop().catch(()=>{});for(const id of ['accountAdminDialog','accountRolePicker','accountMenu'])$(id).close();gate('waiting','Der Admin-Zugriff dieses Geräts wurde entzogen.');await refreshDeviceStatus();return}}
-   if(identity.status!=='approved'){ready=false;activity?.stop().catch(()=>{});for(const id of ['accountAdminDialog','accountRolePicker','accountMenu'])$(id).close();gate('waiting',identity.status==='banned'?'Dein Account ist gesperrt. Wende dich an Emoolio.':'Dein Account ist nicht freigegeben.');redrawAccount();return}
+   if(identity.owner){await checkAdmin();if(!trusted){localStorage.removeItem('flip_verified:'+identity.id);ready=false;activity?.stop().catch(()=>{});for(const id of ['accountAdminDialog','accountRolePicker','accountMenu'])$(id).close();gate('waiting','Der Admin-Zugriff dieses Geräts wurde entzogen.');await refreshDeviceStatus();return}}
+   if(identity.status!=='approved'){localStorage.removeItem('flip_verified:'+identity.id);ready=false;activity?.stop().catch(()=>{});for(const id of ['accountAdminDialog','accountRolePicker','accountMenu'])$(id).close();gate('waiting',identity.status==='banned'?'Dein Account ist gesperrt. Wende dich an Emoolio.':'Dein Account ist nicht freigegeben.');redrawAccount();return}
    redrawAccount();if(!hasPanel())$('accountAdminDialog').close();else if(changed&&$('accountAdminDialog').open)setAdminTab(can('view_players')?'directory':'requests');
   }catch{}
  }
  window.addEventListener('focus',recheckIdentity);setInterval(()=>{if(!document.hidden)recheckIdentity()},15000);
  $('accountRegister').onchange=()=>{$('accountSubmit').textContent=$('accountRegister').checked?'Account anfragen':'Anmelden';$('accountPassword').autocomplete=$('accountRegister').checked?'new-password':'current-password';$('accountPassword').minLength=$('accountRegister').checked?10:1};
+ const isNetworkFailure=e=>/Failed to fetch|NetworkError|network request failed|TimeoutError|timed out|timeout|Load failed/i.test(String(e?.message||e));
+ async function resumeOnlineAccount(){
+  try{await openAccount()}catch(e){if(isNetworkFailure(e)&&openVerifiedOffline())return;offlineMode=false;ready=false;trusted=false;redrawAccount();gate('login',errorText(e))}
+ }
+ function openVerifiedOffline(){
+  // Only a previously server-verified account can open its own cached cards.
+  const user=session?.user?.id;if(!user)return false;
+  let proof;try{proof=JSON.parse(localStorage.getItem('flip_verified:'+user)||'null')}catch{return false}
+  if(!proof||proof.id!==user||typeof proof.username!=='string'||!Number.isFinite(proof.verifiedAt)||proof.verifiedAt<=0||store.revision(user)<1)return false;
+  const cached=store.snapshot(user);if(!Object.keys(cached).length)return false;
+  try{core.validateSnapshot(cached)}catch{return false}
+  if(store.user!==user){sessionStorage.setItem('flip_active_user',user);location.reload();return true}
+  identity={id:user,username:proof.username,owner:!!proof.owner,status:'approved',permissions:[],role_name:'Offline'};
+  trusted=false;offlineMode=true;ready=true;store.ready();redrawAccount();closeGate();status('Offline · auf diesem Gerät gespeichert');return true;
+ }
  redrawAccount();
- gate('login');
- if(!config.url||!config.publishableKey){message.textContent='Online-Konten werden gerade eingerichtet. Du kannst bis dahin lokal lernen.';return}
+ gate('login');sessionStorage.removeItem('flip_guest_started');
+ if(!config.url||!config.publishableKey){message.textContent='Für den ersten Start ist eine Online-Anmeldung erforderlich.';return}
  try{
   const pending=localStorage.getItem('flip_admin_device_pending');if(pending&&!device())localStorage.setItem('flip_admin_device',pending);
   session=JSON.parse(localStorage.getItem('flip_auth_session')||'null');
-  if(session)await openAccount();else if(sessionStorage.getItem('flip_guest_started')&&!store.user)closeGate();
- }catch(e){gate('login',errorText(e));if(store.user){$('accountGuest').hidden=true}}
+  if(session)await openAccount();
+ }catch(e){if(isNetworkFailure(e)&&openVerifiedOffline())return;gate('login',isNetworkFailure(e)?'Verbinde dich für die erste Anmeldung mit dem Internet.':errorText(e))}
 })();

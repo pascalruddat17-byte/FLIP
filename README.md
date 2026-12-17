@@ -1,6 +1,8 @@
 # FLIP
 
-[Vokabel-App öffnen](https://pascalruddat17-byte.github.io/FLIP/)
+[Vokabel-App öffnen](https://flip-lernen.github.io/)
+
+Bisherige Adresse: https://pascalruddat17-byte.github.io/FLIP/ – bleibt vorerst erreichbar. Beide Adressen verwenden dieselben Supabase-Konten und Cloud-Speicherstände. Browserdaten und Admin-Gerätebindungen sind pro Webadresse getrennt. Ein Admin-Gerät auf der neuen Adresse muss daher über ein bestehendes freigegebenes Gerät bestätigt werden. Noch nicht synchronisierte lokale Karten vor einem Wechsel auf der bisherigen Adresse sichern bzw. synchronisieren.
 
 ## Accounts
 
@@ -28,7 +30,7 @@ Account- und Geräteanfragen werden in der sichtbaren App alle 30 Sekunden aktua
 
 `node --test tests/*.test.cjs`
 
-29 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
+37 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
 
 Das vollständige Quellpaket liegt zusätzlich in `FLIP_Accounts_Vorbereitung.zip`.
 
@@ -67,10 +69,18 @@ Ein Bann löscht keine Karten und kein Konto. `flip_load`, `flip_save`, Aktivit�
 
 App-Name, Browser-Titel und Kurzname sind **FLIP**. `manifest.webmanifest`, Favicon, Apple-Touch-Icon und PNGs in 192/512 Pixeln verwenden dasselbe Logo wie die App. Alle Pfade sind relativ, damit `/FLIP/` und eine spätere eigene Domain funktionieren. Im Accountmenü steht „FLIP installieren / verknüpfen“; wenn der Browser keinen Installationsdialog bereitstellt, zeigt der Button die passenden Schritte. Eine alte, bereits angelegte Verknüpfung muss gegebenenfalls entfernt und neu angelegt werden. Eine geräteübergreifende Installation wurde nicht getestet.
 
-Der Service Worker speichert keine Antworten oder Accountdaten im Offline-Cache. Die Anwendung lädt weiterhin aktuelle Dateien aus dem Netz. Eine neue Domain darf erst nach Registrierung/Verifizierung und korrekten DNS-Einträgen in GitHub Pages eingetragen werden. Die bestehende Adresse bleibt bis dahin funktionsfähig.
+Der Service Worker speichert ausschließlich die öffentlichen App-Dateien für Offline-Starts; keine Supabase-/API-Antworten oder Accountdaten. Er versucht zuerst das Netzwerk und verwendet bei Verbindungsfehlern den lokalen App-Cache. Eine neue Domain darf erst nach Registrierung/Verifizierung und korrekten DNS-Einträgen in GitHub Pages eingetragen werden. Die bestehende Adresse bleibt bis dahin funktionsfähig.
 
 ## Admin- und Rollenmenü
 
 Die Verwaltung hat eine Seitenleiste (auf Handys eine kompakte obere Navigation) für Spieler, Account-Anfragen, Rollen und Geräte. Spieler werden mit Namenskürzeln, Rollen- und Statusabzeichen angezeigt. Rollen besitzen eigene Karten und einen Editor mit getrennten Bereichen „Ansehen“ und „Aktionen“. Abhängige Ansichtsrechte werden beim Auswählen automatisch aktiviert. Die Rollenzuweisung zeigt vor dem Speichern die enthaltenen Rechte. Geräteanfragen erscheinen mit Namen, Datum und Prüfcode; freigegebene und gesperrte Geräte bleiben getrennt erkennbar.
 
 `backend/admin-devices.sql` wurde angewendet und zuvor zusammen mit `backend/admin-devices-tests.sql` in einer vollständig zurückgerollten Transaktion getestet. Geprüft: vorhandene Bindung übernehmen; nur Besitzer darf Anfragen stellen; wartende Geräte können weder sich selbst freigeben noch auf Cloud/Admin/Debug zugreifen; ein bestätigtes Gerät kann weitere Geräte bestätigen; eine Sperre blockiert auch den alten Einzelschlüssel; das aktuelle Gerät bleibt geschützt; RLS, keine geheimen Felder und keine anonymen/direkten Tabellenzugriffe. `backend/roles-tests.sql` ist für die neue Geräteverwaltung angepasst. Historische Tests für die erste Gerätebindung gelten nur vor `admin-devices.sql`.
+
+## Erste Online-Anmeldung und Offline-Lernen
+
+Der Gastzugang „Erst einmal lokal lernen“ ist entfernt. Alte Gast-Startmarkierungen öffnen die App nicht mehr. Die erste Nutzung braucht eine erfolgreiche Online-Anmeldung, Account-Freigabe und einen geladenen/gespeicherten Account-Speicherstand. Vorhandene lokale Gastkarten bleiben für die Übernahme nach der Anmeldung erhalten.
+
+Nach erfolgreicher Online-Prüfung können die bereits in diesem Browser gespeicherten Karten desselben angemeldeten Kontos offline geöffnet werden. Änderungen bleiben als ausstehend markiert; beim Wiederverbinden werden Status, Gerätefreigabe und Cloud-Revision erneut geprüft, bevor synchronisiert wird. Offline gibt es keine Rollen-, Admin- oder Debug-Aktionen. Abmelden sowie bekannt gewordene Sperren oder entzogene Gerätefreigaben verwerfen die lokale Offline-Freigabe. Bereits heruntergeladene lokale Karten können technisch nicht aus der Ferne zurückgerufen werden. Diese lokale Freigabe ist keine serverseitige Authentifizierung; sämtliche Cloud-Aktionen prüfen weiterhin den aktuellen Accountstatus.
+
+Offline-Starts setzen voraus, dass die App-Dateien zuvor vollständig im Browser gespeichert werden konnten. Die Dateicache- und Freigabeinformationen gelten jeweils für die aktuelle Webadresse und das Browserprofil. Bei einem neuen Gerät oder der neuen Webadresse ist zuerst eine Online-Anmeldung nötig.
