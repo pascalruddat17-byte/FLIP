@@ -171,7 +171,7 @@
   if(identity&&event.key?.startsWith(`flip_user:${identity.id}:`)&&ready){ready=false;gate('waiting','Dein Account wurde in einem anderen Tab verändert. Lade diesen Tab neu, bevor du weiterlernst.');$('accountRefresh').onclick=()=>location.reload()}
  });
  setInterval(()=>{if(trusted&&!document.hidden)rpc('flip_admin_requests',{p_device:device()}).then(rows=>{requestCount=rows.length;$('accountRequestCount').textContent=String(requestCount);redrawAccount()}).catch(()=>{})},30000);
- $('accountRegister').onchange=()=>{$('accountSubmit').textContent=$('accountRegister').checked?'Account anfragen':'Anmelden';$('accountPassword').autocomplete=$('accountRegister').checked?'new-password':'current-password'};
+ $('accountRegister').onchange=()=>{$('accountSubmit').textContent=$('accountRegister').checked?'Account anfragen':'Anmelden';$('accountPassword').autocomplete=$('accountRegister').checked?'new-password':'current-password';$('accountPassword').minLength=$('accountRegister').checked?10:1};
  redrawAccount();
  gate('login');
  if(!config.url||!config.publishableKey){message.textContent='Online-Konten werden gerade eingerichtet. Du kannst bis dahin lokal lernen.';return}

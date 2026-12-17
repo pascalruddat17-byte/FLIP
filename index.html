@@ -2602,7 +2602,7 @@ saveReminder();appClock();document.addEventListener('visibilitychange',()=>{if(!
   <p id="accountMessage" role="status" aria-live="polite"></p>
   <form id="accountForm">
    <label>Benutzername<input id="accountUsername" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required spellcheck="false" autocapitalize="none"></label>
-   <label>Passwort<input id="accountPassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label>
+   <label>Passwort<input id="accountPassword" type="password" autocomplete="current-password" minlength="1" maxlength="128" required></label>
    <label class="account-check"><input id="accountRegister" type="checkbox">Neuen Account anfragen</label>
    <button id="accountSubmit" class="pill" type="submit">Anmelden</button>
    <small>Keine E-Mail nötig. Neue Accounts werden von Emoolio freigegeben.</small>
