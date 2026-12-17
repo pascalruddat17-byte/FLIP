@@ -8,16 +8,18 @@ Anmelden mit Benutzername und Passwort, ohne persönliches E-Mail-Konto. Neue Ac
 
 Beim ersten Anmelden eines neuen Kontos wird der lokale Stand übernommen. Bei bestehenden Cloud-Konten können lokale Karten zusätzlich importiert werden. Bei gleichzeitigen Änderungen auf mehreren Geräten verhindert eine Revisionsprüfung stilles Überschreiben; beim Zusammenführen bleiben Cloud-Münzen und Cloud-Fortschritt erhalten.
 
-**Admin:** Emoolio ist privat als einziger Besitzer provisioniert. Auf dem gewünschten Hauptgerät anmelden und einmalig „Diesen Browser als Admin-Gerät verwenden“ auswählen. Danach können andere Browser die Bindung nicht ersetzen. Debug und Rollenverwaltung werden serverseitig auf diesen Browser beschränkt. Account-Freigaben können mit eigenen Rollen delegiert werden. Zugangsdaten und das lokale Gerätegeheimnis werden niemals als Spielstand synchronisiert. Die Gerätebindung gilt für das Browserprofil; Löschen der Browserdaten erfordert Wiederherstellung über die Datenbankverwaltung.
+**Admin:** Emoolio bleibt der einzige Besitzer. Das erste Admin-Gerät wird einmalig verbunden. Weitere Browser melden sich mit demselben Konto an, wählen einen Gerätenamen und stellen eine Anfrage. Ein bereits freigegebenes Gerät bestätigt sie unter „Admin-Panel → Geräte“ nach Abgleich des achtstelligen Prüfcodes. Alle freigegebenen Geräte können Geräteanfragen bearbeiten, Rollen verwalten und Debug verwenden.
 
-Das Admin-Panel zeigt offene Account-Anfragen. Bei aktivem Admin-Browser wird ihre Zahl alle 30 Sekunden aktualisiert. Es werden keine E-Mails oder Hintergrund-Push-Nachrichten versendet.
+Die Gerätebindung gilt pro Browserprofil. Der geheime zufällige Geräteschlüssel bleibt ausschließlich lokal; die Datenbank speichert seinen Hash. Der bisherige Browser wird bei der Migration automatisch übernommen. Freigegebene Geräte können andere Geräte sperren, aber ihren eigenen Zugriff nicht entziehen. Nach Löschen sämtlicher freigegebener Browserprofile ist eine Wiederherstellung über die Datenbankverwaltung nötig. Karten und Spielstand bleiben unabhängig davon im Konto erhalten.
+
+Account- und Geräteanfragen werden in der sichtbaren App alle 30 Sekunden aktualisiert. Wartende Geräte prüfen ihren Status alle zehn Sekunden; nach Bestätigung öffnet sich derselbe Cloud-Account. Es werden keine E-Mails oder Hintergrund-Push-Nachrichten versendet.
 
 ## Technischer Stand
 
 - Supabase-Projekt: FLIP; Region Irland; Auth-Anmeldung mit Passwort, öffentliche Registrierung aktiviert, E-Mail-Bestätigung ausgeschaltet.
 - `account-config.js` enthält ausschließlich die öffentliche Projekt-URL und den Publishable-Key. Keine privaten Server-Schlüssel oder Passwörter.
 - Datenbanktabellen sind durch RLS und entzogene direkte Tabellenrechte geschützt. Autorisierte RPCs prüfen Nutzer-ID, Freigabe und bei Admin-Aktionen zusätzlich die Browserbindung.
-- Migration: `backend/schema.sql`, danach `backend/bind-admin-device.sql` sowie `backend/account-directory.sql`, `backend/operators.sql` und `backend/roles.sql`. Auf dem bestehenden FLIP-Projekt sind alle bereits angewendet; nicht erneut ausführen.
+- Migration: `backend/schema.sql`, danach `backend/bind-admin-device.sql` sowie `backend/account-directory.sql`, `backend/operators.sql` `backend/roles.sql` und `backend/admin-devices.sql`. Auf dem bestehenden FLIP-Projekt sind alle bereits angewendet; nicht erneut ausführen.
 - Besitzer wird ausschließlich privat in `flip_private.admin` provisioniert, niemals anhand eines vom Browser gesendeten Namens oder des ersten öffentlichen Signups.
 - Intern werden technische Adressen wie `name@accounts.flip-app.invalid` verwendet. Nutzer geben nur ihren Benutzernamen ein. E-Mail-basierte Passwortwiederherstellung steht deshalb nicht zur Verfügung.
 - Die Münzwirtschaft ist eine clientseitige Lernfunktion. Sie ist kein gegen Manipulation abgesichertes Bezahlsystem. Der Debug-Bonus wird ausschließlich vom Server nach Admin-Prüfung vergeben.
@@ -26,7 +28,7 @@ Das Admin-Panel zeigt offene Account-Anfragen. Bei aktivem Admin-Browser wird ih
 
 `node --test tests/*.test.cjs`
 
-24 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
+29 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
 
 Das vollständige Quellpaket liegt zusätzlich in `FLIP_Accounts_Vorbereitung.zip`.
 
@@ -55,7 +57,7 @@ Die aktive Zeit beginnt mit dieser Version bei null. Sie wird serverseitig anhan
 | Nutzer bannen | Online-Zugriff auf bestehende Accounts sperren |
 | Nutzer entbannen | Online-Zugriff wiederherstellen |
 
-Die Spielerübersicht wird für ihre Spalten und Bannaktionen benötigt, die Anfragenübersicht für Freigeben/Ablehnen. Fehlende Voraussetzungen meldet der Editor. Rollen erstellen, ändern und zuweisen sowie Debug bleiben beim gebundenen Besitzer. Bestehende Operatoren behalten ihre bisherigen Leserechte. Pro Nutzer gilt eine eigene Rolle; „Nutzer“ entfernt sämtliche Verwaltungsrechte. Änderungen an einer Rolle gelten für alle ihre Mitglieder.
+Die Spielerübersicht wird für ihre Spalten und Bannaktionen benötigt, die Anfragenübersicht für Freigeben/Ablehnen. Fehlende Voraussetzungen meldet der Editor. Rollen erstellen, ändern und zuweisen sowie Debug bleiben auf freigegebenen Geräten beim Besitzer. Bestehende Operatoren behalten ihre bisherigen Leserechte. Pro Nutzer gilt eine eigene Rolle; „Nutzer“ entfernt sämtliche Verwaltungsrechte. Änderungen an einer Rolle gelten für alle ihre Mitglieder.
 
 Ein Bann löscht keine Karten und kein Konto. `flip_load`, `flip_save`, Aktivitätsmeldungen und alle delegierten Verwaltungsaktionen werden bei gesperrten Nutzern sofort serverseitig abgewiesen. Die offene App prüft den Status alle 15 Sekunden und bei erneutem Fokus und zeigt die Sperre. Ein bestehender Auth-Token wird dadurch nicht ungültig; er erlaubt weiterhin nur die eigene Identität mit Sperrstatus. Bereits lokal vorhandene Daten können nicht von einem fremden Gerät gelöscht werden. Der Besitzer kann nicht gebannt oder umgestuft werden; Rollen mit Moderationsrechten können nur vom Besitzer gebannt werden. Delegierte Nutzer können sich weder selbst entbannen noch Rechte verleihen.
 
@@ -66,3 +68,9 @@ Ein Bann löscht keine Karten und kein Konto. `flip_load`, `flip_save`, Aktivit�
 App-Name, Browser-Titel und Kurzname sind **FLIP**. `manifest.webmanifest`, Favicon, Apple-Touch-Icon und PNGs in 192/512 Pixeln verwenden dasselbe Logo wie die App. Alle Pfade sind relativ, damit `/FLIP/` und eine spätere eigene Domain funktionieren. Im Accountmenü steht „FLIP installieren / verknüpfen“; wenn der Browser keinen Installationsdialog bereitstellt, zeigt der Button die passenden Schritte. Eine alte, bereits angelegte Verknüpfung muss gegebenenfalls entfernt und neu angelegt werden. Eine geräteübergreifende Installation wurde nicht getestet.
 
 Der Service Worker speichert keine Antworten oder Accountdaten im Offline-Cache. Die Anwendung lädt weiterhin aktuelle Dateien aus dem Netz. Eine neue Domain darf erst nach Registrierung/Verifizierung und korrekten DNS-Einträgen in GitHub Pages eingetragen werden. Die bestehende Adresse bleibt bis dahin funktionsfähig.
+
+## Admin- und Rollenmenü
+
+Die Verwaltung hat eine Seitenleiste (auf Handys eine kompakte obere Navigation) für Spieler, Account-Anfragen, Rollen und Geräte. Spieler werden mit Namenskürzeln, Rollen- und Statusabzeichen angezeigt. Rollen besitzen eigene Karten und einen Editor mit getrennten Bereichen „Ansehen“ und „Aktionen“. Abhängige Ansichtsrechte werden beim Auswählen automatisch aktiviert. Die Rollenzuweisung zeigt vor dem Speichern die enthaltenen Rechte. Geräteanfragen erscheinen mit Namen, Datum und Prüfcode; freigegebene und gesperrte Geräte bleiben getrennt erkennbar.
+
+`backend/admin-devices.sql` wurde angewendet und zuvor zusammen mit `backend/admin-devices-tests.sql` in einer vollständig zurückgerollten Transaktion getestet. Geprüft: vorhandene Bindung übernehmen; nur Besitzer darf Anfragen stellen; wartende Geräte können weder sich selbst freigeben noch auf Cloud/Admin/Debug zugreifen; ein bestätigtes Gerät kann weitere Geräte bestätigen; eine Sperre blockiert auch den alten Einzelschlüssel; das aktuelle Gerät bleibt geschützt; RLS, keine geheimen Felder und keine anonymen/direkten Tabellenzugriffe. `backend/roles-tests.sql` ist für die neue Geräteverwaltung angepasst. Historische Tests für die erste Gerätebindung gelten nur vor `admin-devices.sql`.
