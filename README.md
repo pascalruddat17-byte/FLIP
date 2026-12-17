@@ -21,7 +21,7 @@ Account- und Geräteanfragen werden in der sichtbaren App alle 30 Sekunden aktua
 - Supabase-Projekt: FLIP; Region Irland; Auth-Anmeldung mit Passwort, öffentliche Registrierung aktiviert, E-Mail-Bestätigung ausgeschaltet.
 - `account-config.js` enthält ausschließlich die öffentliche Projekt-URL und den Publishable-Key. Keine privaten Server-Schlüssel oder Passwörter.
 - Datenbanktabellen sind durch RLS und entzogene direkte Tabellenrechte geschützt. Autorisierte RPCs prüfen Nutzer-ID, Freigabe und bei Admin-Aktionen zusätzlich die Browserbindung.
-- Migration: `backend/schema.sql`, danach `backend/bind-admin-device.sql` sowie `backend/account-directory.sql`, `backend/operators.sql` `backend/roles.sql` und `backend/admin-devices.sql`. Auf dem bestehenden FLIP-Projekt sind alle bereits angewendet; nicht erneut ausführen.
+- Migration: `backend/schema.sql`, danach `backend/bind-admin-device.sql` sowie `backend/account-directory.sql`, `backend/operators.sql` `backend/roles.sql` und `backend/admin-devices.sql` und `backend/banners.sql`. Auf dem bestehenden FLIP-Projekt sind alle bereits angewendet; nicht erneut ausführen.
 - Besitzer wird ausschließlich privat in `flip_private.admin` provisioniert, niemals anhand eines vom Browser gesendeten Namens oder des ersten öffentlichen Signups.
 - Intern werden technische Adressen wie `name@accounts.flip-app.invalid` verwendet. Nutzer geben nur ihren Benutzernamen ein. E-Mail-basierte Passwortwiederherstellung steht deshalb nicht zur Verfügung.
 - Die Münzwirtschaft ist eine clientseitige Lernfunktion. Sie ist kein gegen Manipulation abgesichertes Bezahlsystem. Der Debug-Bonus wird ausschließlich vom Server nach Admin-Prüfung vergeben.
@@ -30,7 +30,7 @@ Account- und Geräteanfragen werden in der sichtbaren App alle 30 Sekunden aktua
 
 `node --test tests/*.test.cjs`
 
-37 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
+46 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
 
 Das vollständige Quellpaket liegt zusätzlich in `FLIP_Accounts_Vorbereitung.zip`.
 
@@ -84,3 +84,19 @@ Der Gastzugang „Erst einmal lokal lernen“ ist entfernt. Alte Gast-Startmarki
 Nach erfolgreicher Online-Prüfung können die bereits in diesem Browser gespeicherten Karten desselben angemeldeten Kontos offline geöffnet werden. Änderungen bleiben als ausstehend markiert; beim Wiederverbinden werden Status, Gerätefreigabe und Cloud-Revision erneut geprüft, bevor synchronisiert wird. Offline gibt es keine Rollen-, Admin- oder Debug-Aktionen. Abmelden sowie bekannt gewordene Sperren oder entzogene Gerätefreigaben verwerfen die lokale Offline-Freigabe. Bereits heruntergeladene lokale Karten können technisch nicht aus der Ferne zurückgerufen werden. Diese lokale Freigabe ist keine serverseitige Authentifizierung; sämtliche Cloud-Aktionen prüfen weiterhin den aktuellen Accountstatus.
 
 Offline-Starts setzen voraus, dass die App-Dateien zuvor vollständig im Browser gespeichert werden konnten. Die Dateicache- und Freigabeinformationen gelten jeweils für die aktuelle Webadresse und das Browserprofil. Bei einem neuen Gerät oder der neuen Webadresse ist zuerst eine Online-Anmeldung nötig.
+
+## Banner und Debug im Admin-Panel
+
+Nur Emoolio auf einem freigegebenen Gerät sieht die Tabs **Banner** und **Debug**. Der bisherige separate Debug-Schalter entfällt. Der Bonus von 50 Münzen bleibt serverseitig geschützt.
+
+Unter Banner gibt es drei Bereiche:
+
+- **Platzierung:** Bildschirm in der interaktiven Vorschau wählen, Platz anklicken, Anzahl zwischen null und drei einstellen und speichern. Verfügbar: Startseite oben/unten, Boxansicht unten, Lernkopf, unter der Lernkarte und Shop oben. Bei mehreren passenden Inhalten wird beim Bildschirmwechsel zufällig ausgewählt; ein Banner erscheint pro Platz höchstens einmal. Ohne Inhalte bleibt der Platz unsichtbar.
+- **Inhalte:** Bilder (JPEG, PNG, WebP; maximal 8 MiB) und Videos (MP4, WebM; maximal 25 MiB) hochladen, Vorschau prüfen, Titel und Plätze auswählen und aktivieren. Vorhandene Medien können erneut verwendet werden. Inhalte lassen sich pausieren. Uploads erfolgen in 6-MiB-Abschnitten mit Wiederaufnahme bei vorübergehenden Verbindungsfehlern. Videos starten stumm; die automatische Wiedergabe hängt vom Browser ab.
+- **Aufrufe:** Nach Banner und Benutzername filtern, Gesamtaufrufe und unterschiedliche Nutzer ansehen. Je Benutzername werden Aufrufe und letzter Aufruf angezeigt. Es werden keine Kennwörter, E-Mails oder internen Nutzer-IDs ausgegeben.
+
+Ein Aufruf wird erst nach mindestens einer Sekunde mit mindestens 50 Prozent sichtbarer, geladener Bannerfläche in einer fokussierten App gezählt. Admin-Vorschauen zählen nicht. Wiederholte Übertragungen derselben Ereignis-ID werden ignoriert; pro Nutzer und Banner sind maximal zwölf Aufrufe pro Minute möglich. Das ist eine ungefähre Sichtbarkeitsmessung, keine bestätigte Betrachtung oder abrechnungsfähige Werbemessung. Browserblockaden, Offline-Nutzung und Verbindungsfehler können Zählungen verhindern. Die personenbezogene Erfassung wird bei Anmeldung und im Accountmenü kenntlich gemacht; sie ist ausschließlich für den Besitzer sichtbar.
+
+Medien liegen im privaten Supabase-Storage-Bucket `flip-banners`. Der Server stellt zeitlich begrenzte Upload-Tickets und Leseberechtigungen aus. Andere Formate, direkte öffentliche Listen und unberechtigte Uploads sind gesperrt. Signierte Medienlinks gelten 15 Minuten. Die App erneuert diese und speichert Medien nicht im Service-Worker-Cache. Historische aggregierte Aufrufzahlen bleiben erhalten; Ereignis-IDs für die Wiederholungsprüfung werden nach zwei Tagen bei neuen Meldungen bereinigt. Es gibt keine automatische Anbindung an AdMob oder andere Werbenetzwerke.
+
+`backend/banners.sql` ist auf dem bestehenden Projekt angewendet. `backend/banners-dry-run.sql` und anschließend `backend/banners-tests.sql` bestanden auf der echten Datenbank: Besitzer-/Geräteprüfung, private Uploads, Format-/Größenprüfung, Layout und Revisionen, Feed- und Aufrufrechte, Zuordnung zur angemeldeten Identität, Wiederholungsprüfung, Ratenlimit sowie Sperren für wartende, anonyme und entzogene Geräte. Testdaten wurden vollständig zurückgerollt. Die JavaScript-Tests prüfen zusätzlich die Upload-Wiederaufnahme bei verlorener Bestätigung. Ein echter Bild-/Video-Upload mit anschließendem Abspielen im angemeldeten Admin-Browser wurde noch nicht vollständig getestet.

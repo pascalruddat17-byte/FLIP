@@ -63,6 +63,8 @@
   $('accountName').textContent=identity?.username||'Gast';
   $('accountAdmin').hidden=!hasPanel();
   $('accountAdminLabel').textContent=trusted?'Admin-Panel':'Verwaltung';$('accountRequestCount').hidden=!can('view_requests');
+  $('accountBannersTab').hidden=!trusted;$('accountDebugTab').hidden=!trusted;
+  $('accountBannersSection').hidden=!trusted||activeAdminTab!=='banners';$('debug').hidden=!trusted||activeAdminTab!=='debug';
   $('accountDevicesTab').hidden=!trusted;$('accountDevicesSection').hidden=!trusted||activeAdminTab!=='devices';
   $('accountPendingBadge').textContent=String(requestCount);$('accountPendingBadge').hidden=!requestCount||!can('view_requests');
   $('accountDeviceBadge').textContent=String(deviceRequestCount);$('accountDeviceBadge').hidden=!deviceRequestCount||!trusted;
@@ -74,6 +76,7 @@
   document.querySelectorAll('.debug-tab').forEach(button=>button.hidden=!trusted);
   $('accountEnroll').hidden=!identity?.owner||trusted||!!identity.device_bound;
   $('accountLogout').hidden=!identity;
+  if(typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('flip-account-state',{detail:{ready:ready&&!offlineMode&&panel.hidden,admin:trusted,userId:identity?.id||null}}));
  }
  async function checkAdmin(){trusted=false;if(identity?.owner&&device()){try{trusted=await rpc('flip_admin_check',{p_device:device()})}catch(e){if(isNetworkFailure(e))throw e}}redrawAccount()}
  function activate(user,payload,revision){
@@ -135,6 +138,15 @@
  }
  window.FLIPAccount={
   isTrustedAdmin:()=>trusted,
+  bannerState:()=>({ready:ready&&!offlineMode&&panel.hidden,admin:trusted,userId:identity?.id||null}),
+  async bannerRpc(name,args={}){if(!ready||offlineMode||!panel.hidden)throw Error('ONLINE_ACCOUNT_REQUIRED');if(!['flip_banner_upload_begin','flip_banner_upload_finish','flip_banner_admin','flip_banner_layout_save','flip_banner_save','flip_banner_feed','flip_banner_impression','flip_banner_stats'].includes(name))throw Error('INVALID_BANNER_ACTION');return rpc(name,{...args,p_device:identity?.owner?device():null})},
+  async bannerStorage(path,options={}){
+   if(!ready||offlineMode||!panel.hidden)throw Error('ONLINE_ACCOUNT_REQUIRED');await refresh();
+   const url=new URL(path,config.url+'/storage/v1/'),project=new URL(config.url);const hosts=[project.hostname,project.hostname.replace(/\.supabase\.co$/,'.storage.supabase.co')];
+   if(url.protocol!=='https:'||!hosts.includes(url.hostname)||url.port||!url.pathname.startsWith('/storage/v1/')||url.username||url.password)throw Error('INVALID_STORAGE_URL');
+   return fetch(url.href,{...options,cache:'no-store',headers:{...options.headers,apikey:config.publishableKey,Authorization:'Bearer '+session.access_token}});
+  },
+  openAdmin:tab=>openAdmin(tab),
   async addCoins(){if(!trusted)throw Error('ADMIN_DEVICE_REQUIRED');await flush();const remote=await rpc('flip_admin_coins',{p_device:device(),p_revision:store.revision()});activate(identity.id,remote.payload,remote.revision)},
   open(){if(identity){$('accountMenu').showModal();redrawAccount()}else gate('login')}
  };
@@ -298,19 +310,20 @@
  }
  $('accountAssignRoleForm').onsubmit=async event=>{event.preventDefault();$('accountAssignRole').disabled=true;try{await rpc('flip_role_assign',{p_device:device(),p_username:roleTarget.username,p_role:$('accountRoleSelect').value||null});$('accountRolePicker').close();await adminDirectory(directoryOffset)}catch(e){$('accountRolePickerStatus').textContent=errorText(e)}finally{$('accountAssignRole').disabled=false}};
  function setAdminTab(tab){
-  if((tab==='roles'||tab==='devices')&&!trusted)return;
+  if(['roles','devices','banners','debug'].includes(tab)&&!trusted)return;
   activeAdminTab=tab;
   if(tab==='directory'&&!can('view_players'))tab='requests';
   if(tab==='requests'&&!can('view_requests'))tab='directory';
-  for(const [name,id] of [['directory','accountDirectory'],['requests','accountRequestSection'],['roles','accountRolesSection'],['devices','accountDevicesSection']]){$(id).hidden=tab!==name;$(name==='directory'?'accountDirectoryTab':name==='requests'?'accountRequestsTab':name==='roles'?'accountRolesTab':'accountDevicesTab').setAttribute('aria-pressed',String(tab===name))}
+  for(const [name,id] of [['directory','accountDirectory'],['requests','accountRequestSection'],['roles','accountRolesSection'],['devices','accountDevicesSection'],['banners','accountBannersSection'],['debug','debug']]){$(id).hidden=tab!==name;$(name==='directory'?'accountDirectoryTab':name==='requests'?'accountRequestsTab':name==='roles'?'accountRolesTab':name==='devices'?'accountDevicesTab':name==='banners'?'accountBannersTab':'accountDebugTab').setAttribute('aria-pressed',String(tab===name))}
   activeAdminTab=tab;
-  if(tab==='devices')loadDevices();else if(tab==='roles')loadRoles().then(renderRoles).catch(e=>$('accountRolesStatus').textContent=errorText(e));else if(tab==='directory')adminDirectory(0);else adminRequests();
+  if(tab==='banners')window.FLIPBanners?.openAdmin();else if(tab==='debug')window.renderDebug?.();else if(tab==='devices')loadDevices();else if(tab==='roles')loadRoles().then(renderRoles).catch(e=>$('accountRolesStatus').textContent=errorText(e));else if(tab==='directory')adminDirectory(0);else adminRequests();
  }
- $('accountDirectoryTab').onclick=()=>setAdminTab('directory');$('accountRequestsTab').onclick=()=>setAdminTab('requests');$('accountRolesTab').onclick=()=>setAdminTab('roles');$('accountDevicesTab').onclick=()=>setAdminTab('devices');
+ $('accountDirectoryTab').onclick=()=>setAdminTab('directory');$('accountRequestsTab').onclick=()=>setAdminTab('requests');$('accountRolesTab').onclick=()=>setAdminTab('roles');$('accountDevicesTab').onclick=()=>setAdminTab('devices');$('accountBannersTab').onclick=()=>setAdminTab('banners');$('accountDebugTab').onclick=()=>setAdminTab('debug');
  $('accountUserSearch').oninput=()=>{clearTimeout(searchTimer);++directoryVersion;searchTimer=setTimeout(()=>adminDirectory(0),250)};
  $('accountUsersPrevious').onclick=()=>adminDirectory(Math.max(0,directoryOffset-50));$('accountUsersNext').onclick=()=>adminDirectory(directoryOffset+50);
  $('accountUsersReload').onclick=()=>adminDirectory(0);
- $('accountAdmin').onclick=()=>{$('accountMenu').close();$('accountAdminDialog').showModal();setAdminTab('directory');adminRequests();if(trusted)loadDevices(false)};$('accountAdminReload').onclick=adminRequests;
+ function openAdmin(tab='directory'){if(!hasPanel()||offlineMode)return;if(['roles','devices','banners','debug'].includes(tab)&&!trusted)return;$('accountMenu').close();$('accountAdminDialog').showModal();setAdminTab(tab);adminRequests();if(trusted)loadDevices(false)}
+ $('accountAdmin').onclick=()=>openAdmin();$('accountAdminReload').onclick=adminRequests;
  window.addEventListener('flip-data-changed',()=>{clearTimeout(syncTimer);status('Lokal gespeichert');syncTimer=setTimeout(()=>flush().catch(()=>{}),800)});
  window.addEventListener('online',()=>{if(offlineMode)resumeOnlineAccount();else flush().catch(()=>{})});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush().catch(()=>{})});
