@@ -30,7 +30,7 @@ Account- und Geräteanfragen werden in der sichtbaren App alle 30 Sekunden aktua
 
 `node --test tests/*.test.cjs`
 
-48 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
+50 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
 
 Das vollständige Quellpaket liegt zusätzlich in `FLIP_Accounts_Vorbereitung.zip`.
 
@@ -123,3 +123,10 @@ Die Lernkarte behält jetzt in Hoch- und Querformat das Seitenverhältnis 5:7. E
 Unter **Admin-Panel → Anfragen** kann Emoolio auf einem freigegebenen Gerät „Neue Accounts automatisch freigeben“ ein- oder ausschalten und speichern. Die Einstellung ist serverseitig und gilt auf beiden FLIP-Adressen. Sie startet ausgeschaltet. Eingeschaltet erhalten ausschließlich künftig neu registrierte Nutzer sofort den normalen Accountstatus `approved`. Wartende/abgelehnte/gesperrte Bestandsaccounts werden nicht verändert. Rollen, Besitzerrechte und die manuelle Freigabe neuer Admin-Geräte bleiben davon unabhängig.
 
 `backend/registration.sql` wurde angewendet. Die Datenbanktests aus `backend/registration-dry-run.sql` und `backend/registration-tests.sql` bestanden mit vollständigem Rollback: geschützter Besitzer-/Gerätezugriff, neue Accounts bei ein/aus, keine nachträgliche Freigabe, keine automatischen Rollen oder Geräte, veraltete Revisionen, ungültige Werte, entzogene Geräte und anonyme Nutzer. Der unveränderte ausgeschaltete Startzustand wurde anschließend bestätigt. Zwei zusätzliche Frontendtests prüfen Bedienrechte, ungespeicherte Eingaben und Änderungen von mehreren Geräten. Insgesamt bestehen 48 JavaScript-Tests. Der echte iPad-/Safari-Test steht weiterhin aus.
+
+
+## Bannergröße nach Inhalt
+
+Banner übernehmen nach dem Laden das echte Seitenverhältnis des Bilds bzw. die Videoabmessungen aus den Metadaten. Breite und Höhe passen gemeinsam in den jeweiligen Platz; Hochformat wird nicht mehr in eine feste breite Fläche gepresst. Auf normalen Seiten beträgt die maximale Höhe 420 Pixel und ist zusätzlich an die Bildschirmhöhe gebunden. Im Lernkopf gilt ein kleineres Budget bis 68 Pixel, unter der Lernkarte bis 160 Pixel. Mehrere Banner bleiben nebeneinander und zentriert; die Lernkarte passt sich an den verbleibenden Platz an.
+
+Die Bearbeitungsvorschau und die Inhaltsübersicht verwenden ebenfalls das Medienformat. Mediathek und Miniaturvorschauen zeigen den vollständigen Inhalt. Neue Banner starten mit „Vollständig anzeigen“. Bestehende gespeicherte Darstellungsoptionen bleiben erhalten; die tatsächlichen Bannerrahmen verwenden jetzt das Medienformat. 50 JavaScript-Tests bestehen, einschließlich Bildmaßen, Video-Metadaten, Formatwechsel und noch fehlenden Abmessungen. Ein realer Medien-/Safari-Darstellungstest steht weiterhin aus.

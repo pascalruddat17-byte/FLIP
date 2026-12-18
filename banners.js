@@ -8,7 +8,20 @@
  function stopCards(){for(const [card,state] of observed){clearTimeout(state.timer);state.media.pause?.();observer?.unobserve(card)}observed.clear();for(const host of slotNodes()){host.replaceChildren();host.hidden=true}}
  function accountState(){return api()?.bannerState?.()||{ready:false,admin:false,userId:null}}
  async function mediaUrl(path){const saved=signed.get(path);if(saved&&saved.until>Date.now())return saved.url;const response=await api().bannerStorage('object/sign/flip-banners/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:900})});const data=await response.json();if(!response.ok)throw Error(data.message||'Medium nicht erreichbar.');const raw=data.signedURL||data.signedUrl;if(typeof raw!=='string')throw Error('Medium nicht erreichbar.');const url=new URL(raw.startsWith('/object/')?scope+'/storage/v1'+raw:raw,scope);if(url.protocol!=='https:'||![new URL(scope).hostname,new URL(scope).hostname.replace(/\.supabase\.co$/,'.storage.supabase.co')].includes(url.hostname))throw Error('Ungültige Medienadresse.');signed.set(path,{url:url.href,until:Date.now()+12*60*1000});return url.href}
- function mediaNode(item,preview=false){const video=item.mime.startsWith('video/'),media=document.createElement(video?'video':'img');media.className='flip-banner-media';media.style.objectFit=item.fit||'cover';if(video){media.muted=true;media.loop=!preview;media.playsInline=true;media.controls=true;media.preload='metadata'}else{media.alt=item.name||'Banner';media.loading='lazy'}return media}
+ function mediaNode(item,preview=false){
+  const video=item.mime.startsWith('video/'),media=document.createElement(video?'video':'img');
+  media.className='flip-banner-media';media.style.objectFit=item.fit==='cover'?'cover':'contain';
+  function sizeToContent(){
+   const width=video?media.videoWidth:media.naturalWidth,height=video?media.videoHeight:media.naturalHeight;
+   if(!(width>0&&height>0&&Number.isFinite(width)&&Number.isFinite(height)))return;
+   const parent=media.parentElement;if(!parent)return;
+   parent.style.setProperty('--banner-ratio',String(width/height));
+  }
+  media.addEventListener(video?'loadedmetadata':'load',sizeToContent);
+  if(video){media.addEventListener('resize',sizeToContent);media.muted=true;media.loop=!preview;media.playsInline=true;media.controls=true;media.preload='metadata'}
+  else{media.alt=item.name||'Banner';media.loading='lazy'}
+  return media;
+ }
  function canShow(card,state){return C.viewable({ratio:state.ratio,loaded:state.media.tagName==='VIDEO'?state.media.readyState>=2:state.media.complete&&state.media.naturalWidth>0,video:state.media.tagName==='VIDEO',playing:!state.media.paused,visible:!document.hidden,focused:document.hasFocus(),blocked:!$('accountGate').hidden||!!document.querySelector('dialog[open]'),online:ready&&navigator.onLine!==false})&&card.isConnected&&!card.closest('[hidden],.hidden')}
  function qualify(card){const state=observed.get(card);if(!state)return;clearTimeout(state.timer);state.timer=null;if(!canShow(card,state)||visit.get(state.visitKey)?.counted)return;state.timer=setTimeout(async()=>{state.timer=null;if(!canShow(card,state))return;const entry=visit.get(state.visitKey);if(!entry||entry.counted)return;entry.counted=true;for(let attempt=0;attempt<3;attempt++){if(!ready)break;try{await rpc('flip_banner_impression',{p_id:entry.id,p_banner:state.banner.id,p_placement:state.slot});return}catch{if(attempt<2)await new Promise(r=>setTimeout(r,2000*(attempt+1)))}}},1000)}
  if(typeof MutationObserver==='function')new MutationObserver(()=>{for(const card of observed.keys())qualify(card)}).observe(document.body,{attributes:true,attributeFilter:['open'],subtree:true});
