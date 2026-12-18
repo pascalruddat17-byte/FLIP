@@ -30,7 +30,7 @@ Account- und Geräteanfragen werden in der sichtbaren App alle 30 Sekunden aktua
 
 `node --test tests/*.test.cjs`
 
-46 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
+48 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
 
 Das vollständige Quellpaket liegt zusätzlich in `FLIP_Accounts_Vorbereitung.zip`.
 
@@ -103,11 +103,23 @@ Medien liegen im privaten Supabase-Storage-Bucket `flip-banners`. Der Server ste
 
 ## Lernansicht ohne Seitenscrollen
 
-`learn-layout.css` verteilt die sichtbare Höhe (`100dvh`) auf Kopfzeile, Fortschritt, Karte, Hinweise und optionales Banner. Die Karte erhält den verbleibenden Platz. Auch bis zu drei Banner unter der Karte bleiben in einer Reihe, statt die Lernansicht nach unten zu verlängern. Im Querformat stehen Kartenbeschriftung und Wort nebeneinander. Andere App-Bereiche bleiben scrollbar. `learn-layout.js` passt längere Vokabeln und Übersetzungen an den verfügbaren Kartenplatz an, auch beim Drehen und Ändern der Fensterhöhe. Die bestehenden Wisch- und Tastaturaktionen bleiben erhalten.
+`learn-layout.css` verteilt die sichtbare Höhe (`100dvh`) auf Kopfzeile, Fortschritt, Karte, Hinweise und optionales Banner. Die Karte erhält den verbleibenden Platz. Auch bis zu drei Banner unter der Karte bleiben in einer Reihe, statt die Lernansicht nach unten zu verlängern. Die Karte bleibt in jeder Bildschirmausrichtung hochkant. Andere App-Bereiche bleiben scrollbar. `learn-layout.js` passt längere Vokabeln und Übersetzungen an den verfügbaren Kartenplatz an, auch beim Drehen und Ändern der Fensterhöhe. Die bestehenden Wisch- und Tastaturaktionen bleiben erhalten.
 
 Syntaxprüfung und die bestehenden 46 Tests bestanden. Automatische Messungen der neuen Darstellung auf mehreren Bildschirmgrößen konnten in dieser Ausführungsumgebung nicht abgeschlossen werden, da kein funktionsfähiger lokaler Browser verfügbar war.
 
 
 ### iPad und Tablets
 
-Ab 700 Pixeln Breite und mindestens 550 Pixeln Höhe verwendet die Lernansicht eine eigene Tablet-Aufteilung: Boxname links, Fortschrittszahl rechts und Fortschrittsbalken über die volle Breite. Die größere Karte ist im verfügbaren Bereich zentriert (bis 560 Pixel breit im Hochformat, bis 680 Pixel im breiten Querformat). Wischhinweise und Fachstatus teilen sich die untere Zeile. Schrift und Innenabstände sind für Tablets vergrößert; eingeblendete Banner und sichere Bildschirmränder werden weiter berücksichtigt. In schmalem Split View greift automatisch die kompakte Ansicht. Ein echter iPad-/Safari-Test steht aus.
+Ab 700 Pixeln Breite und mindestens 550 Pixeln Höhe verwendet die Lernansicht eine eigene Tablet-Aufteilung: Boxname links, Fortschrittszahl rechts und Fortschrittsbalken über die volle Breite. Die Karte ist im verfügbaren Bereich zentriert. Wischhinweise und Fachstatus teilen sich die untere Zeile. Schrift und Innenabstände sind für Tablets vergrößert; eingeblendete Banner und sichere Bildschirmränder werden weiter berücksichtigt. In schmalem Split View greift automatisch die kompakte Ansicht. Ein echter iPad-/Safari-Test steht aus.
+
+
+### Kartenformat
+
+Die Lernkarte behält jetzt in Hoch- und Querformat das Seitenverhältnis 5:7. Eine eigene, auf die verbleibende Fläche begrenzte Kartenfläche und Größenanpassung per ResizeObserver berücksichtigen Bildschirmdrehung, Banner und Split View. Die Karte wird höchstens 480 Pixel breit auf Tablets und 410 Pixel auf schmalen Bildschirmen; reicht die Höhe nicht aus, wird die ganze Karte kleiner. Die Schriftanpassung arbeitet danach mit dem tatsächlich verfügbaren Platz. Eine Prüfung auf einem echten iPad steht weiterhin aus.
+
+
+## Automatische Freigabe neuer Accounts
+
+Unter **Admin-Panel → Anfragen** kann Emoolio auf einem freigegebenen Gerät „Neue Accounts automatisch freigeben“ ein- oder ausschalten und speichern. Die Einstellung ist serverseitig und gilt auf beiden FLIP-Adressen. Sie startet ausgeschaltet. Eingeschaltet erhalten ausschließlich künftig neu registrierte Nutzer sofort den normalen Accountstatus `approved`. Wartende/abgelehnte/gesperrte Bestandsaccounts werden nicht verändert. Rollen, Besitzerrechte und die manuelle Freigabe neuer Admin-Geräte bleiben davon unabhängig.
+
+`backend/registration.sql` wurde angewendet. Die Datenbanktests aus `backend/registration-dry-run.sql` und `backend/registration-tests.sql` bestanden mit vollständigem Rollback: geschützter Besitzer-/Gerätezugriff, neue Accounts bei ein/aus, keine nachträgliche Freigabe, keine automatischen Rollen oder Geräte, veraltete Revisionen, ungültige Werte, entzogene Geräte und anonyme Nutzer. Der unveränderte ausgeschaltete Startzustand wurde anschließend bestätigt. Zwei zusätzliche Frontendtests prüfen Bedienrechte, ungespeicherte Eingaben und Änderungen von mehreren Geräten. Insgesamt bestehen 48 JavaScript-Tests. Der echte iPad-/Safari-Test steht weiterhin aus.

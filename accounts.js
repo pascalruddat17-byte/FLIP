@@ -32,6 +32,7 @@
   if(m.includes('INVALID_DEVICE'))return 'Gib einen Gerätenamen mit 2–50 Zeichen ein.';
   if(m.includes('ADMIN_DEVICE_REQUIRED'))return 'Admin-Funktionen sind nur auf deinem freigeschalteten Browser verfügbar.';
   if(m.includes('ADMIN_DEVICE_ALREADY_BOUND'))return 'Dieser Admin-Account ist bereits an einen Browser gebunden.';
+  if(m.includes('REGISTRATION_CONFLICT'))return 'Die Einstellung wurde auf einem anderen Gerät geändert. Anfragen neu laden und erneut wählen.';
   if(m.includes('SYNC_CONFLICT'))return 'Auf einem anderen Gerät wurde weitergelernt. Bitte wähle den Speicherstand.';
   if(m.includes('Failed to fetch')||m.includes('NetworkError'))return 'Keine Verbindung. Deine Änderungen bleiben auf diesem Gerät gespeichert.';
   return m.slice(0,200);
@@ -63,6 +64,8 @@
   $('accountName').textContent=identity?.username||'Gast';
   $('accountAdmin').hidden=!hasPanel();
   $('accountAdminLabel').textContent=trusted?'Admin-Panel':'Verwaltung';$('accountRequestCount').hidden=!can('view_requests');
+  $('accountRegistrationForm').hidden=!trusted||offlineMode;
+  if(!trusted||offlineMode){registrationRevision=null;registrationDirty=false;$('accountAutoApprove').disabled=true;$('accountRegistrationSave').disabled=true;}
   $('accountBannersTab').hidden=!trusted;$('accountDebugTab').hidden=!trusted;
   $('accountBannersSection').hidden=!trusted||activeAdminTab!=='banners';$('debug').hidden=!trusted||activeAdminTab!=='debug';
   $('accountDevicesTab').hidden=!trusted;$('accountDevicesSection').hidden=!trusted||activeAdminTab!=='devices';
@@ -211,8 +214,32 @@
    localStorage.setItem('flip_admin_device',token);localStorage.removeItem('flip_admin_device_pending');await checkAdmin();$('accountMenu').close();await openAccount();
   }catch(e){$('accountMenuMessage').textContent=errorText(e)}
  };
+ let registrationRevision=null,registrationDirty=false,registrationLoading=false,registrationSaving=false;
+ async function loadRegistration(){
+  if(!trusted||offlineMode||registrationLoading||registrationSaving||registrationDirty)return;
+  registrationLoading=true;const owner=identity?.id;
+  try{
+   const settings=await rpc('flip_registration_settings',{p_device:device()});
+   if(!trusted||offlineMode||identity?.id!==owner||registrationDirty)return;
+   registrationRevision=settings.revision;$('accountAutoApprove').checked=settings.enabled===true;
+   $('accountAutoApprove').disabled=false;$('accountRegistrationSave').disabled=false;
+   $('accountRegistrationStatus').textContent=settings.enabled?'Aktiv · Neue Accounts werden sofort freigegeben.':'Aus · Neue Accounts warten auf deine Freigabe.';
+  }catch(e){if(trusted)$('accountRegistrationStatus').textContent=errorText(e)}finally{registrationLoading=false}
+ }
+ $('accountAutoApprove').onchange=()=>{registrationDirty=true};
+ $('accountRegistrationForm').onsubmit=async event=>{
+  event.preventDefault();if(!trusted||offlineMode||registrationSaving||registrationRevision===null)return;
+  registrationSaving=true;$('accountRegistrationSave').disabled=true;$('accountAutoApprove').disabled=true;
+  try{
+   const saved=await rpc('flip_registration_save',{p_device:device(),p_enabled:$('accountAutoApprove').checked===true,p_revision:registrationRevision});
+   registrationRevision=saved.revision;registrationDirty=false;$('accountAutoApprove').checked=saved.enabled===true;
+   $('accountRegistrationStatus').textContent=saved.enabled?'Gespeichert · Neue Accounts werden sofort freigegeben.':'Gespeichert · Neue Accounts warten auf deine Freigabe.';
+  }catch(e){$('accountRegistrationStatus').textContent=errorText(e);if(String(e.message).includes('REGISTRATION_CONFLICT')){registrationRevision=null;registrationDirty=false}}
+  finally{registrationSaving=false;$('accountRegistrationSave').disabled=!trusted||offlineMode||registrationRevision===null;$('accountAutoApprove').disabled=!trusted||offlineMode||registrationRevision===null}
+ };
  async function adminRequests(){
   if(!can('view_requests'))return;
+  if(trusted)loadRegistration();
   const list=$('accountRequests');list.replaceChildren();
   try{
    const requests=await rpc('flip_admin_requests',{p_device:device()});

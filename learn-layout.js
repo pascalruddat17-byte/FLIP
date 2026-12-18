@@ -1,12 +1,16 @@
 'use strict';
 (() => {
- const card=document.getElementById('flash'),title=document.getElementById('learnTitle');
+ const card=document.getElementById('flash'),title=document.getElementById('learnTitle'),space=document.getElementById('studyCardSpace');
  if(!card||!title)return;
  let frame=0;
  function fit(){
   frame=0;
   if(!document.body.classList.contains('learning')||card.classList.contains('hidden'))return;
   title.title=title.textContent;
+  if(space){
+   const width=Math.min(space.clientWidth,space.clientHeight*5/7,innerWidth>=700?480:410);
+   if(width>0){card.style.width=width+'px';card.style.height=(width*7/5)+'px'}
+  }
   for(const word of card.querySelectorAll('.study-word')){
    word.style.removeProperty('font-size');
    if(!word.clientWidth||!word.clientHeight)continue;
@@ -22,7 +26,9 @@
   }
  }
  function schedule(){if(!frame)frame=requestAnimationFrame(fit)}
- new ResizeObserver(schedule).observe(card);
+ const sizing=new ResizeObserver(schedule);
+ sizing.observe(card);
+ if(space)sizing.observe(space);
  new MutationObserver(schedule).observe(card,{subtree:true,characterData:true,childList:true});
  window.addEventListener('flip-view-change',schedule);
  window.addEventListener('resize',schedule);
