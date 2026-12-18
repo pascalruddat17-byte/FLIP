@@ -144,6 +144,7 @@
   ready=true;store.ready();closeGate();status('Gespeichert');redrawAccount();activity?.start();if(can('view_requests'))adminRequests();if(trusted)loadDevices(false);
  }
  window.FLIPAccount={
+  async questRanking(){if(!ready||offlineMode||!panel.hidden)throw Error('ONLINE_ACCOUNT_REQUIRED');await flush();if(store.isDirty())throw Error('SYNC_REQUIRED');return rpc('flip_quest_ranking',{p_device:identity?.owner?device():null})},
   isTrustedAdmin:()=>trusted,
   bannerState:()=>({ready:ready&&!offlineMode&&panel.hidden,admin:trusted,userId:identity?.id||null}),
   async bannerRpc(name,args={}){if(!ready||offlineMode||!panel.hidden)throw Error('ONLINE_ACCOUNT_REQUIRED');if(!['flip_banner_upload_begin','flip_banner_upload_finish','flip_banner_admin','flip_banner_layout_save','flip_banner_save','flip_banner_feed','flip_banner_impression','flip_banner_stats','flip_banner_stats_v2','flip_banner_timeline'].includes(name))throw Error('INVALID_BANNER_ACTION');return rpc(name,{...args,p_device:identity?.owner?device():null})},
