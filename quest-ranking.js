@@ -24,7 +24,7 @@
     const rank=document.createElement('span');rank.className='quest-rank-position';rank.textContent='#'+entry.position;
     const name=document.createElement('strong');name.textContent=entry.username+(entry.me?' · Du':'');const score=document.createElement('span');score.textContent=entry.score+' Punkte';row.append(rank,name,score);$('questRankRows').append(row);
    }
-   $('questRankCountdown').textContent='Wochenende: '+new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(data.ends_at));
+   $('questRankCountdown').textContent='Reset: '+new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(data.ends_at));
    $('questRankMe').textContent=data.me?'Dein Platz: #'+data.me.position+' · '+data.me.score+' Punkte':'Du nimmst aktuell nicht teil.';
    $('questRankStatus').textContent=data.rows.length?'Top 50 · '+data.total+' Teilnehmende · Woche ab '+data.week:'Noch niemand dabei. Sei der Erste!';
    const rewards=Array.isArray(data.rewards)?data.rewards:[],bonus=rewards.reduce((sum,r)=>sum+r.coins,0);
@@ -34,6 +34,6 @@
  $('questRankRefresh').onclick=load;
  $('questPrizeClaim').onclick=async()=>{if(claiming)return;claiming=true;$('questPrizeClaim').disabled=true;try{await window.FLIPAccount.claimQuestPrizes()}catch{$('questRankStatus').textContent='Belohnung nicht abgeholt. Bitte synchronisieren und erneut versuchen.'}finally{claiming=false;$('questPrizeClaim').disabled=false}};
  window.addEventListener('flip-account-state',()=>{if(!window.FLIPAccount?.bannerState().ready)clear()});
- setInterval(()=>{if(document.body.dataset.flipView==='quests'&&!document.hidden&&!claiming)load()},60000);
+ setInterval(()=>{if(document.body.dataset.flipView==='quests'&&!$('questLeaguePanel').hidden&&!document.hidden&&!claiming)load()},60000);
  window.FLIPQuestRanking={load};
 })();
