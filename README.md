@@ -30,7 +30,7 @@ Account- und Geräteanfragen werden in der sichtbaren App alle 30 Sekunden aktua
 
 `node --test tests/*.test.cjs`
 
-56 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
+61 Tests prüfen Speicherseparation, Migration und Deduplizierung, Ausschluss von Zugangsdaten aus Snapshots, Freigabe-Sperren und Admin-Sperren. Zusätzlich wurde `backend/access-tests.sql` auf der echten Datenbank ausgeführt: wartende Nutzer gesperrt; Daten zwischen Konten getrennt; veraltete Revisionen abgelehnt; anonyme Zugriffe gesperrt; Admin-Bindung nur einmal durch den Besitzer möglich; Debug-Münzen nur mit gültigem Gerät. Alle Testdaten wurden per Transaktions-Rollback verworfen.
 
 Das vollständige Quellpaket liegt zusätzlich in `FLIP_Accounts_Vorbereitung.zip`.
 
@@ -147,3 +147,16 @@ Nur Emoolio auf einem freigegebenen Gerät kann Accounts endgültig löschen: ü
 `backend/admin-tools.sql` ist angewendet. `backend/admin-tools-dry-run.sql` bestand auf der echten Datenbank einschließlich vollständig zurückgerollter Testlöschung: Besitzer-/Geräteschutz, Bestätigung, abhängige Daten, Abweisung eines gelöschten JWT-Nutzers, unberührter anderer Account sowie Filter, Sortierung, Summen, Seitennavigation und Schutz der Auswertung. Es wurden keine bestehenden echten Accounts gelöscht. Insgesamt bestehen 56 JavaScript-Tests, darunter kontinuierliche Bild-/Video-Sichtbarkeit, Unterbrechungen, keine Mehrfachzählung, Medien-Bedienelemente und Löschbestätigung. Ein echter iPad-/Safari-Test der neuen Oberfläche steht aus.
 
 Referenz für die verwendeten Grundschwellen: https://support.google.com/displayvideo/answer/3214556?hl=en
+
+
+## Diagramm: Banneraufrufe über die Zeit
+
+Im Bereich **Admin-Panel → Banner → Aufrufe** zeigt ein interaktives Balkendiagramm die Aufrufe pro Stunde (24 Stunden) oder Tag (7, 30 bzw. 90 Tage). Banner-, Benutzername- und Platzfilter gelten auch für den Verlauf. Berühren, Mauszeiger oder Tastaturauswahl zeigt den genauen Wert und die Zeit. Zusätzlich stehen die Diagrammwerte als aufklappbare Tabelle zur Verfügung. Datum und Tagesgrenzen verwenden Europe/Berlin; Detailzeitangaben enthalten den UTC-Versatz für Sommer-/Winterzeit.
+
+Die Gesamt-Kennzahlen und die Spielertabelle bleiben Gesamtwerte über den gespeicherten Zeitraum. Die Diagrammsumme gehört ausschließlich zum ausgewählten Zeitraum und den verfügbaren Zeitdaten. Laufende und unvollständig erfasste Intervalle werden gekennzeichnet. Fehlende frühere Historie ist `null`, keine erfundene Null. Gemessene Zeiträume ohne Ereignis zeigen tatsächlich null Aufrufe.
+
+`backend/banner-timeline.sql` wurde angewendet. Ein privater Trigger aggregiert ausschließlich neu akzeptierte Ereignisse in stündliche Summen je Banner, Nutzer und Platz. Wiederholte Ereignis-IDs erhöhen den Verlauf nicht erneut. Bei der Einrichtung wurden vorhandene Ereignisse aus dem vollständig verfügbaren Teil des bisherigen Zwei-Tage-Fensters übernommen. Die so festgelegte Erfassungsgrenze wird im Diagramm angezeigt. Historische Gesamtzahlen lassen sich nicht weiter rückwirkend zeitlich verteilen.
+
+Stündliche Summen werden bis zu 90 Tage vorgehalten; ältere Summen werden bei neuen Ereignissen bereinigt und in der Abfrage ausgeschlossen. Kontolöschungen entfernen auch die zugehörigen Zeitreihen. Tabellen sind privat und RLS-geschützt, direkte Zugriffe entzogen. Die Auswertungs-RPC verlangt das bestätigte Besitzergerät. Der Service Worker speichert nur die öffentlichen Diagramm-Dateien, keine Statistik-Antworten.
+
+`backend/banner-timeline-dry-run.sql` bestand auf der echten Datenbank mit vollständig zurückgerollten Testdaten: Stunden-/Tagesaggregation, 24-/7-/90-Tage-Fenster, echte Null versus fehlende Daten, Duplikate, kombinierte Filter, laufende Intervalle, Aufbewahrung, Kontolöschung sowie Besitzer-/Geräte-/Anonym-Sperren. Insgesamt bestehen 61 JavaScript-Tests, einschließlich Diagrammachsen, Eingabeprüfung, Zeitraumwechsel, Filter und Abwehr verspäteter Antworten nach Abmeldung. Die echte Darstellung auf einem iPad/Safari steht weiterhin als Praxistest aus.

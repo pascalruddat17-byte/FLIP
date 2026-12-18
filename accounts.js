@@ -146,7 +146,7 @@
  window.FLIPAccount={
   isTrustedAdmin:()=>trusted,
   bannerState:()=>({ready:ready&&!offlineMode&&panel.hidden,admin:trusted,userId:identity?.id||null}),
-  async bannerRpc(name,args={}){if(!ready||offlineMode||!panel.hidden)throw Error('ONLINE_ACCOUNT_REQUIRED');if(!['flip_banner_upload_begin','flip_banner_upload_finish','flip_banner_admin','flip_banner_layout_save','flip_banner_save','flip_banner_feed','flip_banner_impression','flip_banner_stats','flip_banner_stats_v2'].includes(name))throw Error('INVALID_BANNER_ACTION');return rpc(name,{...args,p_device:identity?.owner?device():null})},
+  async bannerRpc(name,args={}){if(!ready||offlineMode||!panel.hidden)throw Error('ONLINE_ACCOUNT_REQUIRED');if(!['flip_banner_upload_begin','flip_banner_upload_finish','flip_banner_admin','flip_banner_layout_save','flip_banner_save','flip_banner_feed','flip_banner_impression','flip_banner_stats','flip_banner_stats_v2','flip_banner_timeline'].includes(name))throw Error('INVALID_BANNER_ACTION');return rpc(name,{...args,p_device:identity?.owner?device():null})},
   async bannerStorage(path,options={}){
    if(!ready||offlineMode||!panel.hidden)throw Error('ONLINE_ACCOUNT_REQUIRED');await refresh();
    const url=new URL(path,config.url+'/storage/v1/'),project=new URL(config.url);const hosts=[project.hostname,project.hostname.replace(/\.supabase\.co$/,'.storage.supabase.co')];
