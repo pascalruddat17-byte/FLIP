@@ -35,3 +35,28 @@ body.learning{height:100vh;height:100dvh;min-height:0;padding:0;display:flex;fle
  .learning #studyHint{font-size:9px}
  .learning #studyDone p{margin-block:4px;font-size:12px}
 }
+/* Tablet study layout: use the wider canvas rather than stretching a phone panel. */
+@media (min-width:700px) and (max-width:1400px) and (min-height:550px){
+ .learning .nav{max-width:1100px;padding:12px 28px;gap:24px}
+ .learning main#accountApp{max-width:1100px;padding:12px max(24px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}
+ .learning #learn{max-width:960px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 8px minmax(0,1fr) auto auto;grid-template-areas:'title count' 'progress progress' 'card card' 'hint stage' 'banner banner';gap:14px 22px;padding:24px 32px;border-radius:28px}
+ .learning #learnTitle{font-size:23px;text-align:left;align-self:center;line-height:1.25;letter-spacing:-.6px}
+ .learning #count{align-self:center;font-size:12px;letter-spacing:.3px;white-space:nowrap;padding:9px 13px;border-radius:12px;background:var(--soft);color:var(--green)}
+ .learning #learn>.bar{height:8px;min-height:8px;max-width:none}
+ .learning #flash{width:min(100%,560px);height:100%;max-height:680px;align-self:center;margin:0 auto}
+ .learning #flash .face{padding:30px 34px;border-radius:30px;gap:18px}
+ .learning #flash .face>span{font-size:11px;letter-spacing:2px}
+ .learning #flash .face::after{top:64px;left:34px;right:34px}
+ .learning #flash .study-word{font-size:clamp(32px,4.7dvh,52px);line-height:1.2}
+ .learning #studyHint{text-align:left;align-self:center;font-size:12px;line-height:1.55}
+ .learning #learnStage{text-align:right;align-self:center;font-size:12px;white-space:nowrap}
+ .learning #studyDone{max-width:650px;justify-self:center;padding:32px 24px}
+ .learning #learn>[data-flip-banner-slot="learn-bottom"] .flip-banner-view{height:clamp(48px,8dvh,78px)}
+}
+@media (min-width:900px) and (max-width:1400px) and (min-height:550px) and (orientation:landscape){
+ .learning #learn{padding:20px 34px;gap:10px 24px}
+ .learning #flash{width:min(100%,680px);max-height:560px}
+ .learning #flash .study-word{font-size:clamp(32px,5.5dvh,50px)}
+ .learning #studyHint br{display:none}
+ .learning #keyHint::before{content:' · '}
+}

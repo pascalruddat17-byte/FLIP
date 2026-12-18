@@ -106,3 +106,8 @@ Medien liegen im privaten Supabase-Storage-Bucket `flip-banners`. Der Server ste
 `learn-layout.css` verteilt die sichtbare Höhe (`100dvh`) auf Kopfzeile, Fortschritt, Karte, Hinweise und optionales Banner. Die Karte erhält den verbleibenden Platz. Auch bis zu drei Banner unter der Karte bleiben in einer Reihe, statt die Lernansicht nach unten zu verlängern. Im Querformat stehen Kartenbeschriftung und Wort nebeneinander. Andere App-Bereiche bleiben scrollbar. `learn-layout.js` passt längere Vokabeln und Übersetzungen an den verfügbaren Kartenplatz an, auch beim Drehen und Ändern der Fensterhöhe. Die bestehenden Wisch- und Tastaturaktionen bleiben erhalten.
 
 Syntaxprüfung und die bestehenden 46 Tests bestanden. Automatische Messungen der neuen Darstellung auf mehreren Bildschirmgrößen konnten in dieser Ausführungsumgebung nicht abgeschlossen werden, da kein funktionsfähiger lokaler Browser verfügbar war.
+
+
+### iPad und Tablets
+
+Ab 700 Pixeln Breite und mindestens 550 Pixeln Höhe verwendet die Lernansicht eine eigene Tablet-Aufteilung: Boxname links, Fortschrittszahl rechts und Fortschrittsbalken über die volle Breite. Die größere Karte ist im verfügbaren Bereich zentriert (bis 560 Pixel breit im Hochformat, bis 680 Pixel im breiten Querformat). Wischhinweise und Fachstatus teilen sich die untere Zeile. Schrift und Innenabstände sind für Tablets vergrößert; eingeblendete Banner und sichere Bildschirmränder werden weiter berücksichtigt. In schmalem Split View greift automatisch die kompakte Ansicht. Ein echter iPad-/Safari-Test steht aus.
