@@ -11,3 +11,22 @@
 .banner-media-choice .flip-banner-media,.banner-wireframe-thumb .flip-banner-media{object-fit:contain!important}
 .flip-banner-view>.flip-banner-media,.banner-editor-preview>.flip-banner-media,.banner-campaign-art>.flip-banner-media{position:absolute;inset:0;width:100%;height:100%}
 .banner-editor-preview,.banner-campaign-art{position:relative}
+.flip-banner-view video{pointer-events:none;user-select:none;-webkit-user-select:none}
+.flip-banner-view video::-webkit-media-controls{display:none!important}
+.banner-stats-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.banner-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+#bannerStatsPanel .admin-users-table{min-width:780px;border-collapse:separate;border-spacing:0}
+#bannerStatsPanel .admin-table-wrap{max-height:min(65dvh,650px);overflow:auto;border:1px solid var(--line);border-radius:14px}
+#bannerStatsPanel thead th{position:sticky;top:0;z-index:2;background:var(--paper);font-size:10px;padding:14px 12px;white-space:nowrap}
+#bannerStatsPanel tbody td{vertical-align:middle;padding:14px 12px;font-size:12px;border-bottom:1px solid var(--line)}
+#bannerStatsPanel tbody tr:nth-child(even){background:color-mix(in srgb,var(--paper) 50%,var(--white))}
+#bannerStatsPanel tbody tr:hover{background:var(--soft)}
+.banner-stats-creative{display:flex;align-items:center;gap:11px;min-width:180px}
+.banner-stats-thumb{position:relative;display:grid;place-items:center;flex:0 0 56px;width:56px;height:40px;border-radius:7px;overflow:hidden;background:var(--paper);border:1px solid var(--line);color:var(--muted);font-size:9px}
+.banner-stats-thumb .flip-banner-media{object-fit:contain!important}
+.banner-stats-creative strong{display:block;font-size:12px;overflow-wrap:anywhere;max-width:180px}
+.banner-stats-creative small{display:block;font-size:9px;color:var(--muted);margin-top:4px}
+.banner-placement-tag{display:inline-flex;font-size:10px;padding:6px 8px;border-radius:7px;background:var(--soft);color:var(--green);white-space:nowrap}
+.banner-stats-number{font-variant-numeric:tabular-nums;font-weight:750;font-size:16px!important;text-align:right}
+#bannerStatsPanel .admin-time-note{font-size:10px;line-height:1.6}
+@media(max-width:600px){.banner-stats-toolbar{grid-template-columns:1fr}.banner-metrics{gap:7px}.banner-metrics>div{padding:12px 9px}.banner-metrics strong{font-size:23px}.banner-metrics span{font-size:9px}}

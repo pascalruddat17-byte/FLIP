@@ -4,7 +4,9 @@
  function validateFile(file){const image=['image/jpeg','image/png','image/webp'].includes(file?.type),video=['video/mp4','video/webm'].includes(file?.type);if(!image&&!video)throw Error('Nutze JPG, PNG, WebP, MP4 oder WebM.');if(!Number.isFinite(file.size)||file.size<=0||file.size>(image?8:25)*1024*1024)throw Error(image?'Bilder dürfen höchstens 8 MB groß sein.':'Videos dürfen höchstens 25 MB groß sein.');return video?'video':'image'}
  function normalizeLayout(value){const out={};for(const key of Object.keys(slots)){const count=value?.[key];if(!Number.isInteger(count)||count<0||count>3)throw Error('Pro Platz sind 0–3 Banner möglich.');out[key]=count}return out}
  function selectBanners(feed,slot,random=Math.random){const count=normalizeLayout(feed.slots)[slot]||0;const eligible=(feed.banners||[]).filter(b=>b.placements.includes(slot));for(let i=eligible.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[eligible[i],eligible[j]]=[eligible[j],eligible[i]]}return eligible.slice(0,count)}
- function viewable(state){return state.ratio>=.5&&state.loaded&&state.online&&state.visible&&state.focused&&!state.blocked&&(!state.video||state.playing)}
+ function requiredRatio(state){return !state.video&&state.area>=242500 ? .3 : .5}
+ function requiredDuration(video){return video?2000:1000}
+ function viewable(state){return state.ratio>=requiredRatio(state)&&state.loaded&&state.online&&state.visible&&state.focused&&!state.blocked&&!state.occluded&&(!state.video||state.playing)}
  function safeUploadUrl(value,base){const url=new URL(value,base),project=new URL(base);const storage=project.hostname.replace(/\.supabase\.co$/,'.storage.supabase.co');if(url.protocol!=='https:'||![project.hostname,storage].includes(url.hostname)||url.port||!url.pathname.startsWith('/storage/v1/upload/resumable/'))throw Error('Ungültige Upload-Adresse.');return url.href}
  async function uploadTus({file,ticket,request,base,state={},signal,progress=()=>{},delay=ms=>new Promise(r=>setTimeout(r,ms))}){
   validateFile(file);const tus={'Tus-Resumable':'1.0.0'};const encode=value=>btoa(value);
@@ -14,5 +16,5 @@
   while(position<file.size){if(signal?.aborted)throw new DOMException('Abgebrochen','AbortError');const end=Math.min(position+6*1024*1024,file.size);try{const response=await request(state.url,{method:'PATCH',headers:{...tus,'Upload-Offset':String(position),'Content-Type':'application/offset+octet-stream'},body:file.slice(position,end),signal});if(!response.ok){if(response.status<500&&![408,409,429].includes(response.status))throw Object.assign(Error('Upload abgewiesen ('+response.status+').'),{permanent:true});throw Error('Upload unterbrochen.')}const next=Number(response.headers.get('Upload-Offset'));if(next!==end)throw Error('Upload muss fortgesetzt werden.');position=next;failures=0;progress(position/file.size)}catch(error){if(error.name==='AbortError'||error.permanent||++failures>3)throw error;await delay(Math.min(1000*2**failures,8000));position=await offset();progress(position/file.size)}}
   state.complete=true;return state;
  }
- return Object.freeze({slots,validateFile,normalizeLayout,selectBanners,viewable,safeUploadUrl,uploadTus});
+ return Object.freeze({slots,validateFile,normalizeLayout,selectBanners,requiredRatio,requiredDuration,viewable,safeUploadUrl,uploadTus});
 });

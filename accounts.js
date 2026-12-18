@@ -24,6 +24,9 @@
   if(m.includes('duplicate key'))return 'Dieser Rollenname existiert bereits.';
   if(m.includes('OPERATOR_REQUIRED'))return 'Dein Zugriff auf die Spielerübersicht wurde entzogen.';
   if(m.includes('APPROVED_ACCOUNT_REQUIRED'))return 'Nur freigegebene oder gesperrte Accounts können verwaltet werden.';
+  if(m.includes('DELETE_CONFIRMATION_REQUIRED'))return 'Gib den Benutzernamen genau ein, um den Account zu löschen.';
+  if(m.includes('ACCOUNT_NOT_FOUND'))return 'Dieser Account existiert nicht mehr.';
+  if(m.includes('ACCOUNT_OWNS_MEDIA'))return 'Dieser Account besitzt gespeicherte Bannermedien und kann hier nicht gelöscht werden.';
   if(m.includes('OWNER_PROTECTED'))return 'Die Rolle des Besitzers kann nicht geändert werden.';
   if(m.includes('OWNER_REQUIRED'))return 'Geräteverwaltung ist nur für Emoolio verfügbar.';
   if(m.includes('CURRENT_DEVICE_PROTECTED'))return 'Das gerade verwendete Gerät bleibt freigegeben.';
@@ -64,6 +67,7 @@
   $('accountName').textContent=identity?.username||'Gast';
   $('accountAdmin').hidden=!hasPanel();
   $('accountAdminLabel').textContent=trusted?'Admin-Panel':'Verwaltung';$('accountRequestCount').hidden=!can('view_requests');
+  if(!trusted||offlineMode){$('accountDeleteDialog').close();deletingUsername=null;}
   $('accountRegistrationForm').hidden=!trusted||offlineMode;
   if(!trusted||offlineMode){registrationRevision=null;registrationDirty=false;$('accountAutoApprove').disabled=true;$('accountRegistrationSave').disabled=true;}
   $('accountBannersTab').hidden=!trusted;$('accountDebugTab').hidden=!trusted;
@@ -142,7 +146,7 @@
  window.FLIPAccount={
   isTrustedAdmin:()=>trusted,
   bannerState:()=>({ready:ready&&!offlineMode&&panel.hidden,admin:trusted,userId:identity?.id||null}),
-  async bannerRpc(name,args={}){if(!ready||offlineMode||!panel.hidden)throw Error('ONLINE_ACCOUNT_REQUIRED');if(!['flip_banner_upload_begin','flip_banner_upload_finish','flip_banner_admin','flip_banner_layout_save','flip_banner_save','flip_banner_feed','flip_banner_impression','flip_banner_stats'].includes(name))throw Error('INVALID_BANNER_ACTION');return rpc(name,{...args,p_device:identity?.owner?device():null})},
+  async bannerRpc(name,args={}){if(!ready||offlineMode||!panel.hidden)throw Error('ONLINE_ACCOUNT_REQUIRED');if(!['flip_banner_upload_begin','flip_banner_upload_finish','flip_banner_admin','flip_banner_layout_save','flip_banner_save','flip_banner_feed','flip_banner_impression','flip_banner_stats','flip_banner_stats_v2'].includes(name))throw Error('INVALID_BANNER_ACTION');return rpc(name,{...args,p_device:identity?.owner?device():null})},
   async bannerStorage(path,options={}){
    if(!ready||offlineMode||!panel.hidden)throw Error('ONLINE_ACCOUNT_REQUIRED');await refresh();
    const url=new URL(path,config.url+'/storage/v1/'),project=new URL(config.url);const hosts=[project.hostname,project.hostname.replace(/\.supabase\.co$/,'.storage.supabase.co')];
@@ -248,7 +252,8 @@
    for(const user of requests){
     const row=document.createElement('div');row.className='account-request';const label=document.createElement('strong');label.textContent=user.username;row.append(label);
     for(const [title,approve] of [['Freigeben',true],['Ablehnen',false]]){if(!can(approve?'approve_accounts':'reject_accounts'))continue;const button=document.createElement('button');button.type='button';button.className='pill'+(approve?'':' secondary');button.textContent=title;button.onclick=async()=>{button.disabled=true;try{await rpc('flip_admin_decide',{p_device:device(),p_user:user.id,p_approve:approve});await adminRequests()}catch(e){$('accountAdminMessage').textContent=errorText(e);button.disabled=false}};row.append(button)}
-    list.append(row);
+    if(trusted){const remove=document.createElement('button');remove.type='button';remove.className='pill secondary account-danger';remove.textContent='Löschen';remove.onclick=()=>openAccountDeletion(user.username);row.append(remove)}
+   list.append(row);
    }
   }catch(e){$('accountAdminMessage').textContent=errorText(e)}
  }
@@ -276,6 +281,23 @@
   }catch(e){$('accountDevicesStatus').textContent=errorText(e)}
  }
  $('accountDevicesReload').onclick=()=>loadDevices();
+ let deletingUsername=null,deletingAccount=false;
+ function openAccountDeletion(username){
+  if(!trusted||offlineMode||username===identity?.username)return;
+  deletingUsername=username;$('accountDeleteName').textContent=username;$('accountDeleteConfirmation').value='';$('accountDeleteStatus').textContent='';$('accountDeleteSubmit').disabled=true;$('accountDeleteDialog').showModal();$('accountDeleteConfirmation').focus();
+ }
+ $('accountDeleteCancel').onclick=()=>{if(!deletingAccount)$('accountDeleteDialog').close()};
+ $('accountDeleteConfirmation').oninput=()=>{$('accountDeleteSubmit').disabled=deletingAccount||$('accountDeleteConfirmation').value.trim()!==deletingUsername};
+ $('accountDeleteForm').onsubmit=async event=>{
+  event.preventDefault();if(!trusted||offlineMode||deletingAccount||!deletingUsername||$('accountDeleteConfirmation').value.trim()!==deletingUsername)return;
+  deletingAccount=true;$('accountDeleteSubmit').disabled=true;$('accountDeleteCancel').disabled=true;
+  try{
+   await rpc('flip_admin_delete_user',{p_device:device(),p_username:deletingUsername,p_confirmation:$('accountDeleteConfirmation').value.trim()});
+   $('accountDeleteDialog').close();$('accountDirectoryStatus').textContent='Account gelöscht.';deletingUsername=null;
+   await adminDirectory(0);await adminRequests();window.FLIPBanners?.refresh();
+  }catch(e){$('accountDeleteStatus').textContent=errorText(e)}
+  finally{deletingAccount=false;$('accountDeleteCancel').disabled=false;$('accountDeleteSubmit').disabled=!trusted||offlineMode||!deletingUsername||$('accountDeleteConfirmation').value.trim()!==deletingUsername}
+ };
  let directoryOffset=0,directoryTotal=0,directoryVersion=0,searchTimer=null;
  const displayDate=value=>{if(!value)return 'Noch keine';const date=new Date(value);return Number.isNaN(date.getTime())?'—':new Intl.DateTimeFormat('de-DE',{dateStyle:'short',timeStyle:'short'}).format(date)};
  async function adminDirectory(offset=0){
@@ -298,6 +320,7 @@
      if(user.is_owner)action.textContent='Besitzer';
      else {
       if(trusted){const button=document.createElement('button');button.type='button';button.className='pill secondary';button.textContent='Rolle';button.setAttribute('aria-label','Rolle auswählen: '+user.username);button.onclick=()=>openRolePicker(user);action.append(button)}
+      if(trusted){const remove=document.createElement('button');remove.type='button';remove.className='pill secondary account-danger';remove.textContent='Löschen';remove.setAttribute('aria-label','Account löschen: '+user.username);remove.onclick=()=>openAccountDeletion(user.username);action.append(remove)}
       const banned=user.status==='banned';
       if(user.username!==identity.username&&user.can_moderate&&['approved','banned'].includes(user.status)&&can(banned?'unban_users':'ban_users')){
        const button=document.createElement('button');button.type='button';button.className='pill secondary'+(banned?'':' account-danger');button.textContent=banned?'Entbannen':'Bannen';

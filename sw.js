@@ -1,6 +1,6 @@
 'use strict';
-const CACHE='flip-shell-banner-content-2';
-const FILES=['./','./index.html','./accounts.js?v=registration-1','./accounts.css?v=registration-1','./account-config.js','./account-store.js','./account-core.js','./activity.js','./banners-core.js?v=1','./banners.js?v=2','./banners-admin.js?v=2','./banners.css?v=2','./learn-layout.css?v=4','./learn-layout.js?v=2','./install.js','./manifest.webmanifest','./flip-icon-32.png','./flip-icon-180.png','./flip-icon-192.png','./flip-icon-512.png'];
+const CACHE='flip-shell-admin-tools-1';
+const FILES=['./','./index.html','./accounts.js?v=admin-tools-1','./accounts.css?v=admin-tools-1','./account-config.js','./account-store.js','./account-core.js','./activity.js','./banners-core.js?v=2','./banners.js?v=3','./banners-admin.js?v=3','./banners.css?v=3','./learn-layout.css?v=5','./learn-layout.js?v=2','./install.js','./manifest.webmanifest','./flip-icon-32.png','./flip-icon-180.png','./flip-icon-192.png','./flip-icon-512.png'];
 const STATIC=new Set(FILES.map(file=>new URL(file,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(FILES);await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('flip-shell-')&&key!==CACHE)await caches.delete(key);await self.clients.claim()})()));

@@ -73,3 +73,10 @@ body.learning{height:100vh;height:100dvh;min-height:0;padding:0;display:flex;fle
 .learning #learn>[data-flip-banner-slot="learn-bottom"]{align-items:center;justify-items:center;--banner-height-limit:clamp(48px,16dvh,160px)}
 .learning #learn>[data-flip-banner-slot="learn-bottom"] .flip-banner-view{width:min(100%,calc(var(--banner-height-limit) * var(--banner-ratio,3.2)));height:auto;aspect-ratio:var(--banner-ratio,3.2)}
 .learning #learningAdBanner .flip-banner-view{height:auto;aspect-ratio:var(--banner-ratio,3.2)}
+
+.learning .study-round-top{grid-area:count;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.learning .study-exit{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 13px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--green);font:650 12px system-ui;white-space:nowrap;touch-action:manipulation}
+.learning .study-exit:hover{filter:brightness(.96)}
+.learning .study-exit:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+@media(min-width:700px) and (max-width:1400px) and (min-height:550px){.learning .study-round-top{justify-content:flex-end;gap:10px}}
+@media(max-height:500px){.learning .study-exit{min-height:32px;padding:5px 10px;font-size:10px}}
