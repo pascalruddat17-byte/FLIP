@@ -144,6 +144,7 @@
   ready=true;store.ready();closeGate();status('Gespeichert');redrawAccount();activity?.start();if(can('view_requests'))adminRequests();if(trusted)loadDevices(false);
  }
  window.FLIPAccount={
+  async claimQuestPrizes(){if(!ready||offlineMode||!panel.hidden)throw Error('ONLINE_ACCOUNT_REQUIRED');await flush();if(store.isDirty())throw Error('SYNC_REQUIRED');const result=await rpc('flip_quest_prizes_claim',{p_revision:store.revision(),p_device:identity?.owner?device():null});activate(identity.id,result.payload,result.revision)},
   async questRanking(){if(!ready||offlineMode||!panel.hidden)throw Error('ONLINE_ACCOUNT_REQUIRED');await flush();if(store.isDirty())throw Error('SYNC_REQUIRED');return rpc('flip_quest_ranking',{p_device:identity?.owner?device():null})},
   isTrustedAdmin:()=>trusted,
   bannerState:()=>({ready:ready&&!offlineMode&&panel.hidden,admin:trusted,userId:identity?.id||null}),

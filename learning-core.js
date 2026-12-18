@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- const quests=[{id:'words',title:'20 Wörter meistern',detail:'20 verschiedene Wörter einmal richtig beantworten.',goal:20,reward:10},{id:'first',title:'Direkt gewusst',detail:'10 verschiedene Wörter beim ersten Versuch richtig.',goal:10,reward:10},{id:'rounds',title:'Eine volle Runde',detail:'Eine Runde mit 20 Wörtern abschließen.',goal:1,reward:15}];
+ const quests=[{id:'words',title:'20 Wörter meistern',detail:'20 verschiedene Wörter einmal richtig beantworten.',goal:20,reward:10,points:10},{id:'first',title:'Direkt gewusst',detail:'10 verschiedene Wörter beim ersten Versuch richtig.',goal:10,reward:10,points:15},{id:'rounds',title:'Eine volle Runde',detail:'Eine Runde mit 20 Wörtern abschließen.',goal:1,reward:15,points:25}];
  const day=(now=new Date())=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
  const normalize=s=>String(s).normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('de');
  const expected=solution=>String(solution).split(',')[0].trim();
