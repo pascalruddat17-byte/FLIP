@@ -17,10 +17,14 @@
   const normalized=s=>s.trim().normalize('NFKC').toLocaleLowerCase('de');
   const wordKey=w=>JSON.stringify([normalized(w[0]),normalized(w[1])]);
   for(const box of local){
-   const existing=new Set(remote.filter(b=>normalized(b.name)===normalized(box.name)||normalized(b.name)===normalized(box.name+' (Import)')).flatMap(b=>b.words.map(wordKey)));
+   if(box.deletedAt){
+    if(!remote.some(b=>b.trashId&&b.trashId===box.trashId))remote.push({...box});
+    continue;
+   }
+   const existing=new Set(remote.filter(b=>!b.deletedAt&&(normalized(b.name)===normalized(box.name)||normalized(b.name)===normalized(box.name+' (Import)'))).flatMap(b=>b.words.map(wordKey)));
    const indices=box.words.map((_,i)=>i).filter(i=>{const key=wordKey(box.words[i]);if(existing.has(key))return false;existing.add(key);return true});
    if(!indices.length)continue;
-   const imported={...box,name:remote.some(b=>normalized(b.name)===normalized(box.name))?box.name+' (Import)':box.name,words:indices.map(i=>box.words[i])};
+   const imported={...box,name:remote.some(b=>!b.deletedAt&&normalized(b.name)===normalized(box.name))?box.name+' (Import)':box.name,words:indices.map(i=>box.words[i])};
    if(Array.isArray(box.levels))imported.levels=indices.map(i=>box.levels[i]??0);
    remote.push(imported);
   }
